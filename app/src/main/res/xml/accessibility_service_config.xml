@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v9 accessibility prototype: read-only merchant recognition on the
+     WeChat/Alipay payment-success page. packageNames restricts events
+     to those two apps; the service never clicks or types, and pages
+     without a strong payment signal store no text at all. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/accessibility_desc"
+    android:notificationTimeout="200"
+    android:packageNames="com.tencent.mm,com.eg.android.AlipayGphone" />

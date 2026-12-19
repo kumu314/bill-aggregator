@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v13: NoActionBar (see values/styles.xml). colorPrimary is the
+         brand deep teal fill again — the old bright mint #6FD3C5 is now
+         only colorAccent (dialog button text / cursor on dark surfaces,
+         where the light teal is needed for contrast). Status bar =
+         DesignTokens DARK.bg with light icons; navigation bar =
+         DARK.card. Keep these hex values in sync with DesignTokens. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#0F766E</item>
+        <item name="android:colorPrimaryDark">#0C4A44</item>
+        <item name="android:colorAccent">#6FD3C5</item>
+        <item name="android:statusBarColor">#151816</item>
+        <item name="android:navigationBarColor">#20251F</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

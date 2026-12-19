@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v13: NoActionBar — the app draws its own single header. The old
+         Theme.Material.Light parent added a system ActionBar titled
+         聚合账单 above it (duplicate title, and in dark mode it painted
+         itself the bright mint colorPrimary). Status bar = DesignTokens
+         LIGHT.bg (warm off-white) with dark icons; navigation bar =
+         LIGHT.card. Keep these hex values in sync with DesignTokens. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#0F766E</item>
+        <item name="android:colorPrimaryDark">#115E59</item>
+        <item name="android:colorAccent">#0F766E</item>
+        <item name="android:statusBarColor">#F7F5F0</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

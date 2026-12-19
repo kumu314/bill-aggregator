@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v28 logo background: deep teal-black matching the app dark ground,
+     with a soft jade-teal glow behind the ring. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#07120F" />
+        </shape>
+    </item>
+    <item android:left="6dp" android:top="0dp" android:right="6dp" android:bottom="18dp">
+        <shape android:shape="oval">
+            <solid android:color="#123F37" />
+        </shape>
+    </item>
+    <item android:left="24dp" android:top="14dp" android:right="24dp" android:bottom="34dp">
+        <shape android:shape="oval">
+            <solid android:color="#17493F" />
+        </shape>
+    </item>
+</layer-list>

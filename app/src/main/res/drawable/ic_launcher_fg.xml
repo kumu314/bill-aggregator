@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v31 logo foreground: 三弧抱账 (Kumu 选定) - green/blue/orange tapered
+     arcs embrace one ledger. Motif inside 66dp adaptive safe zone (21..87). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#40A5FF" android:strokeWidth="8"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M33.3,36.6 A27,27 0 0 1 74.7,36.6" />
+    <path android:strokeColor="#FFA638" android:strokeWidth="8"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M79.4,44.8 A27,27 0 0 1 58.7,80.6" />
+    <path android:strokeColor="#34E082" android:strokeWidth="8"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M49.3,80.6 A27,27 0 0 1 28.6,44.8" />
+    <path android:fillColor="#F3F7F0"
+        android:pathData="M43.9,35 L64.1,35 Q68.5,35 68.5,39.4 L68.5,68.6 Q68.5,73 64.1,73 L43.9,73 Q39.5,73 39.5,68.6 L39.5,39.4 Q39.5,35 43.9,35 Z" />
+    <path android:strokeColor="#6FD3C5" android:strokeWidth="1.4"
+        android:fillColor="#00000000" android:pathData="M44.4,38.8 L44.4,69.2" />
+    <path android:strokeColor="#082622" android:strokeWidth="1.8"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M49.4,46.6 C53,45.8 58,47.4 64,46.6 M49.4,54.6 C53,53.8 58,55.4 64,54.6 M49.4,62.6 C52,61.9 55,63.2 58,62.6" />
+</vector>

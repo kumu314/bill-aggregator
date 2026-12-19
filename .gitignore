@@ -1,0 +1,21 @@
+# signing & built artifacts
+*.apk
+*.idsig
+*.keystore
+*.jks
+build/
+# local toolchains (JDK / Android SDK, ~1.1GB)
+tools/
+# test build output
+tests/classes/
+*.class
+# schematic previews (sample data, regenerable)
+preview-v*/
+__pycache__/
+*.pyc
+# local data / diagnostics — never commit
+*.db
+*.sqlite*
+diagnostic*.txt
+*.log
+.DS_Store

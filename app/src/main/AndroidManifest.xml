@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.kumu.billagg"
+    android:versionCode="34"
+    android:versionName="34.0">
+
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- v24: local reminders (subscription renewal / credit-card repayment).
+         Requested at runtime on Android 13+; without it reminders degrade
+         to in-app banners only. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- v8: lets the status-card button pop the system dialog that adds
+         this app to the battery-optimization whitelist. On OPPO the
+         settings list page only offers an "允许后台使用" switch, which
+         does not set the whitelist PowerManager reports. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:usesCleartextTraffic="false"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- v32: share a bill screenshot / bill file / OCR text
+                 straight into scan preview or file import. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".PayNotificationListener"
+            android:label="聚合账单通知监听"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- v9 prototype: read-only payment-success-page recognition.
+             Config restricts events to WeChat + Alipay; the service
+             never clicks/types and stores no text from non-payment
+             or password pages. The user enables it manually in
+             system accessibility settings. -->
+        <service
+            android:name=".PayAccessibilityService"
+            android:label="聚合账单支付识别"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- v15: home-screen widget (month income/expense/balance +
+             quick-add shortcut). Reads only the "billagg_widget"
+             SharedPreferences written by the main program. -->
+        <receiver
+            android:name=".BillWidgetProvider"
+            android:label="聚合账单"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bill_info" />
+        </receiver>
+    </application>
+</manifest>

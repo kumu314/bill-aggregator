@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v15 widget "+ 记一笔" button: brand deep teal
+     (DesignTokens.LIGHT.primary #0F766E, white text passes 4.5:1),
+     12dp radius matching DesignTokens.BUTTON_RADIUS_DP. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#0F766E" />
+    <corners android:radius="12dp" />
+</shape>
