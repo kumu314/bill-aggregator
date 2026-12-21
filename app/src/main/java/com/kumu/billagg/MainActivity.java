@@ -4092,6 +4092,34 @@ public class MainActivity extends Activity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         shotCard.addView(shotBtns);
 
+        // ⑦ v35 suspect-duplicate cleanup + missed-entry self-check.
+        // Born from the 2026-12-21 screenshot: one ¥60.30 payment
+        // recorded four times under 服务通知/群名/正在加载 titles.
+        LinearLayout dupCard = card();
+        dupCard.addView(sectionTitle("⑦ 疑似重复清理 / 漏记自查"));
+        TextView t7 = text("同一笔付款被无障碍在不同页面重复识别时，会出现同日同额多笔、"
+                + "标题是「服务通知」「正在加载」或群名的假账。这里按同日同额分组列出，"
+                + "标好建议保留的一笔，其余一键删除（可撤销）；不会自动删任何账。"
+                + "同额短时间内的第二次识别现在先进「疑似重复待确认」，真付了第二笔在这里点保留入账。\n"
+                + "漏记自查把最近通知日志和账单逐条对照：哪条没记、为什么没记，一眼能看清。",
+                14, C_INK, false);
+        t7.setLineSpacing(0, 1.4f);
+        dupCard.addView(t7);
+        LinearLayout dupBtns = new LinearLayout(this);
+        dupBtns.setOrientation(LinearLayout.HORIZONTAL);
+        dupBtns.setPadding(0, dp(10), 0, dp(4));
+        Button bDup = primaryButton("疑似重复清理");
+        bDup.setOnClickListener(v -> showDupCleanup());
+        dupBtns.addView(bDup, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        View gap7 = new View(this);
+        dupBtns.addView(gap7, new LinearLayout.LayoutParams(dp(10), 1));
+        Button bMiss = secondaryButton("漏记自查");
+        bMiss.setOnClickListener(v -> showMissCheck());
+        dupBtns.addView(bMiss, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        dupCard.addView(dupBtns);
+
         // v27: fold the import page into three groups so first-time
         // users see 状态 + 导入, and logs/tools stay one tap away.
         ll.addView(importGroup("自动记账状态", "开没开、还活着没",
@@ -4099,7 +4127,7 @@ public class MainActivity extends Activity {
         ll.addView(importGroup("扫描录入", "账单页扫描 / 截图 / 历史账单文件",
                 scanCard, shotCard, fileCard));
         ll.addView(importGroup("日志工具", "出问题时看，平时不用管",
-                logCard, a11yCard));
+                dupCard, logCard, a11yCard));
 
         return sv;
     }
@@ -4159,6 +4187,234 @@ public class MainActivity extends Activity {
         refreshScanStatus();
         toast("解析 " + found.size() + " 笔，新增待确认 " + added + " 笔");
         showScanPreview();
+    }
+
+    // ---------------- v35 疑似重复清理 / 漏记自查 ----------------
+
+    private List<MergeLogic.Entry> allEntriesForDup() {
+        List<MergeLogic.Entry> out = new ArrayList<>();
+        for (DbHelper.Tx t : db.list(null, 0)) {
+            MergeLogic.Entry e = new MergeLogic.Entry(t.source, t.amountCents,
+                    t.direction, t.title, t.ts, t.category, t.note);
+            e.id = t.id;
+            out.add(e);
+        }
+        return out;
+    }
+
+    private String dupRowText(MergeLogic.Entry e, boolean keeper) {
+        return (keeper ? "保留 · " : "删除 · ")
+                + (e.title == null || e.title.isEmpty() ? "（无标题）" : e.title)
+                + "\n" + DF_FULL.format(new Date(e.ts)) + " · " + e.source
+                + " · " + e.direction + " " + money(e.amountCents)
+                + (e.category == null || e.category.isEmpty()
+                        ? "" : " · " + e.category);
+    }
+
+    /** Delete entries, offer undo restoring every deleted row. */
+    private void deleteEntriesWithUndo(List<MergeLogic.Entry> victims,
+                                       String msg) {
+        List<DbHelper.Tx> backups = new ArrayList<>();
+        for (MergeLogic.Entry e : victims) {
+            DbHelper.Tx t = db.getById(e.id);
+            if (t != null) backups.add(copyTx(t));
+        }
+        for (DbHelper.Tx t : backups) db.delete(t.id);
+        refreshOverview(); refreshDetail();
+        long deletedAt = System.currentTimeMillis();
+        showUndoBar(msg, () -> {
+            if (!UsabilityLogic.undoStillValid(deletedAt,
+                    System.currentTimeMillis())) return;
+            for (DbHelper.Tx t : backups) insertTxFull(t);
+            refreshOverview(); refreshDetail();
+            toast("已恢复 " + backups.size() + " 笔");
+            showDupCleanup();
+        });
+    }
+
+    private void showDupCleanup() {
+        List<DupGuardLogic.Group> groups =
+                DupGuardLogic.suspectGroups(allEntriesForDup());
+        List<MergeLogic.Entry> pending = PendingDupStore.rows(this);
+        LinearLayout box = new LinearLayout(this);
+
+        LinearLayout head = card();
+        head.addView(sectionTitle("疑似重复 " + groups.size() + " 组"
+                + (pending.isEmpty() ? "" : " · 待确认 " + pending.size() + " 笔")));
+        TextView intro = text(groups.isEmpty() && pending.isEmpty()
+                ? "没发现疑似重复：同日同额多笔且标题像服务通知/群名/正在加载的，"
+                        + "或同额三笔以上的，才会列在这里。正常同额两笔不会被误报。"
+                : "每组标了建议保留的一笔（真商户、分类具体的优先），其余是疑似假账。"
+                        + "删除前请核对；删错了点撤销条能恢复。不会自动删任何账。",
+                14, C_INK, false);
+        intro.setLineSpacing(0, 1.4f);
+        head.addView(intro);
+        if (!groups.isEmpty()) {
+            Button bAll = primaryButton("一键清理全部疑似组（每组保留一笔）");
+            LinearLayout.LayoutParams lpAll = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lpAll.topMargin = dp(12);
+            bAll.setLayoutParams(lpAll);
+            bAll.setOnClickListener(v -> {
+                List<MergeLogic.Entry> victims = new ArrayList<>();
+                for (DupGuardLogic.Group g : groups) {
+                    for (MergeLogic.Entry e : g.entries) {
+                        if (e != g.keeper) victims.add(e);
+                    }
+                }
+                new AlertDialog.Builder(this)
+                        .setTitle("清理 " + victims.size() + " 笔疑似假账？")
+                        .setMessage("每组保留标「保留」的一笔，其余删除。删完可撤销。")
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("清理", (d, w) -> {
+                            deleteEntriesWithUndo(victims,
+                                    "已清理 " + victims.size() + " 笔疑似假账");
+                            showDupCleanup();
+                        }).show();
+            });
+            head.addView(bAll);
+        }
+        box.addView(head);
+
+        for (DupGuardLogic.Group g : groups) {
+            LinearLayout c = card();
+            c.addView(sectionTitle(g.source + " " + g.direction + " "
+                    + money(g.amountCents) + " × " + g.entries.size() + " 笔"));
+            for (MergeLogic.Entry e : g.entries) {
+                boolean keeper = e == g.keeper;
+                TextView row = text(dupRowText(e, keeper), 14,
+                        keeper ? C_INCOME : C_WARN, false);
+                row.setLineSpacing(0, 1.35f);
+                row.setPadding(0, dp(4), 0, dp(4));
+                c.addView(row);
+            }
+            Button bClean = secondaryButton("保留一笔，删其余 "
+                    + (g.entries.size() - 1) + " 笔");
+            LinearLayout.LayoutParams lpC = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lpC.topMargin = dp(8);
+            bClean.setLayoutParams(lpC);
+            bClean.setOnClickListener(v -> {
+                List<MergeLogic.Entry> victims = new ArrayList<>();
+                for (MergeLogic.Entry e : g.entries) {
+                    if (e != g.keeper) victims.add(e);
+                }
+                deleteEntriesWithUndo(victims,
+                        "已删 " + victims.size() + " 笔疑似假账");
+                showDupCleanup();
+            });
+            c.addView(bClean);
+            box.addView(c);
+        }
+
+        if (!pending.isEmpty()) {
+            LinearLayout c = card();
+            c.addView(sectionTitle("疑似重复待确认（未入账）"));
+            TextView note = text("同额短时间内已有一笔，这些第二次识别先没入账。"
+                    + "多半是同一笔在不同页面被重复看到，点忽略；"
+                    + "若真付了第二笔同额，点保留入账。",
+                    13, C_MUTED, false);
+            note.setLineSpacing(0, 1.35f);
+            c.addView(note);
+            for (int i = 0; i < pending.size(); i++) {
+                final int idx = i;
+                MergeLogic.Entry e = pending.get(i);
+                TextView row = text(dupRowText(e, false).substring(5), 14,
+                        C_WARN, false);
+                row.setLineSpacing(0, 1.35f);
+                row.setPadding(0, dp(8), 0, dp(2));
+                c.addView(row);
+                LinearLayout btns = new LinearLayout(this);
+                btns.setOrientation(LinearLayout.HORIZONTAL);
+                Button bKeep = secondaryButton("保留入账");
+                bKeep.setOnClickListener(v -> {
+                    List<MergeLogic.Entry> cur = PendingDupStore.rows(this);
+                    if (idx < cur.size()) {
+                        MergeLogic.Entry p = cur.remove(idx);
+                        PendingDupStore.save(this, cur);
+                        db.insert(p.source, p.amountCents, p.direction,
+                                p.title, p.ts, p.category,
+                                (p.note == null ? "" : p.note)
+                                        + "（疑似重复待确认中手动保留）");
+                        refreshOverview(); refreshDetail();
+                        toast("已入账 " + money(p.amountCents));
+                    }
+                    showDupCleanup();
+                });
+                btns.addView(bKeep, new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                View gap = new View(this);
+                btns.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
+                Button bIgnore = secondaryButton("忽略");
+                bIgnore.setOnClickListener(v -> {
+                    List<MergeLogic.Entry> cur = PendingDupStore.rows(this);
+                    if (idx < cur.size()) cur.remove(idx);
+                    PendingDupStore.save(this, cur);
+                    showDupCleanup();
+                });
+                btns.addView(bIgnore, new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                c.addView(btns);
+            }
+            Button bIgnoreAll = textButton("全部忽略待确认");
+            bIgnoreAll.setOnClickListener(v -> {
+                PendingDupStore.clear(this);
+                toast("已忽略全部待确认");
+                showDupCleanup();
+            });
+            c.addView(bIgnoreAll);
+            box.addView(c);
+        }
+        showOverlay("疑似重复清理", scrollBox(box));
+    }
+
+    /** 漏记自查： recent notification log vs ledger, per-entry verdict. */
+    private void showMissCheck() {
+        List<PayNotificationListener.LogEntry> logs =
+                PayNotificationListener.logEntries(this);
+        List<DbHelper.Tx> txs = db.list(null, 0);
+        LinearLayout box = new LinearLayout(this);
+        LinearLayout head = card();
+        head.addView(sectionTitle("漏记自查（最近 " + logs.size() + " 条通知）"));
+        TextView intro = text(logs.isEmpty()
+                ? "通知日志是空的：监听可能没开或被系统杀了，先看导入页状态卡。"
+                        + "日志里没有的付款，软件从没收到过通知，"
+                        + "只能靠账单文件导入或手动补。"
+                : "逐条对照：通知到了没、识别成交易没、账单里对得上没。"
+                        + "「未记账」的把原文发我校准；日志里根本没有的，"
+                        + "是通知没到（微信在前台时可能不发系统通知、"
+                        + "或监听被杀），用账单文件导入补全最稳。",
+                14, C_INK, false);
+        intro.setLineSpacing(0, 1.4f);
+        head.addView(intro);
+        box.addView(head);
+        for (PayNotificationListener.LogEntry le : logs) {
+            boolean matched = false;
+            if (le.cents > 0) {
+                for (DbHelper.Tx t : txs) {
+                    if (t.amountCents == le.cents
+                            && Math.abs(t.ts - le.ts) <= 20L * 60 * 1000) {
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+            LinearLayout c = card();
+            String verdict = DupGuardLogic.missReason(le.status, le.cents, matched);
+            TextView row = text(DF_FULL.format(new Date(le.ts)) + " · "
+                    + (le.label.isEmpty() ? le.source : le.label)
+                    + (le.cents > 0 ? " · " + money(le.cents) : "")
+                    + " · " + le.status + "\n" + verdict
+                    + "\n原文：" + le.raw, 13,
+                    matched ? C_INK : C_WARN, false);
+            row.setLineSpacing(0, 1.35f);
+            row.setTextIsSelectable(true);
+            c.addView(row);
+            box.addView(c);
+        }
+        showOverlay("漏记自查", scrollBox(box));
     }
 
     /** Preview/confirm overlay shared by scan + screenshot text. */
@@ -10138,7 +10394,7 @@ return c;
         logoLp.bottomMargin = dp(8);
         logo.setLayoutParams(logoLp);
         box.addView(logo);
-        box.addView(text("聚合账单 v34\n微信 · 支付宝 · 饭卡自动记账 + 完整记账功能\n标志「三弧抱账」：绿（微信）蓝（支付宝）橙（饭卡）三弧环抱一本账，Kumu 选定，先信达、后雅。\n数据只存本机，不上传。全部功能免费，无 VIP 付费墙。",
+        box.addView(text("聚合账单 v35\n微信 · 支付宝 · 饭卡自动记账 + 完整记账功能\n标志「三弧抱账」：绿（微信）蓝（支付宝）橙（饭卡）三弧环抱一本账，Kumu 选定，先信达、后雅。\n数据只存本机，不上传。全部功能免费，无 VIP 付费墙。",
                 14, C_MUTED, false));
         box.addView(menuRow("第三方许可", "离线 OCR 组件与许可证（MIT / Apache-2.0）",
                 this::showLicensesPage));

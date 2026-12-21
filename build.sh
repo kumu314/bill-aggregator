@@ -14,7 +14,7 @@ $BT/aapt2 compile --dir $SRC/res -o $OUT/compiled/res.zip
 # 2) link -> unsigned base apk + generated R.java (assets: OCR models/licenses)
 $BT/aapt2 link -o $OUT/base.apk -I $AJAR --manifest $SRC/AndroidManifest.xml \
   -A $SRC/assets \
-  --java $OUT/gen --min-sdk-version 26 --target-sdk-version 34 --version-code 34 --version-name 34.0 \
+  --java $OUT/gen --min-sdk-version 26 --target-sdk-version 34 --version-code 35 --version-name 35.0 \
   $OUT/compiled/res.zip
 # 3) javac (app sources; ONNX Runtime classes.jar on classpath)
 find $SRC/java $OUT/gen -name "*.java" > $OUT/sources.txt
@@ -48,5 +48,5 @@ if [ ! -f debug.keystore ]; then
     -dname "CN=BillAgg Debug,O=Kumu,C=CN" >/dev/null 2>&1
 fi
 $BT/apksigner sign --ks debug.keystore --ks-pass pass:androiddebug --key-pass pass:androiddebug \
-  --out BillAgg-v34.apk $OUT/app-aligned.apk
-echo "BUILD OK: $PWD/BillAgg-v34.apk"
+  --out BillAgg-v35.apk $OUT/app-aligned.apk
+echo "BUILD OK: $PWD/BillAgg-v35.apk"

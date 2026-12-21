@@ -220,6 +220,10 @@ public class AccessibilityPayParser {
             if (s.endsWith(sig)) s = s.substring(0, s.length() - sig.length()).trim();
         }
         if (s.isEmpty() || s.length() > 30) return null;
+        // v35: window/chat chrome （服务通知/正在加载/群名） is never a
+        // merchant — the 2026-12-21 false records carried exactly
+        // those titles.
+        if (DupGuardLogic.badMerchantTitle(s)) return null;
         if (AMT_ONLY.matcher(s).matches()) return null;          // pure amount
         if (s.matches("[\\d\\s.,:：/-]+")) return null;          // pure numbers/punct
         if (DATE_TIME.matcher(s).find()) return null;            // date/time line
@@ -315,8 +319,26 @@ public class AccessibilityPayParser {
         }
         r.amountCents = amt.cents;
         r.direction = directionOf(texts, r.signal);
+        // v35 strict page gate: a chat/group/official-account window
+        // quoting a payment （已支付¥60.30 in a bubble, input bar on
+        // screen) is not a payment-success page. Record nothing;
+        // the caller logs a diagnostic only.
+        if (DupGuardLogic.isChatLikePage(texts)) {
+            r.outcome = Outcome.NO_MERCHANT;
+            return r;
+        }
         String merchant = merchantFromPatterns(texts);
-        if (merchant == null) merchant = merchantNearAmount(texts, amt.index);
+        if (merchant == null) {
+            // A merchant merely guessed from the node nearest the
+            // amount is only trusted on a success-page-shaped window
+            // (standalone signal title + success chrome). Explicit
+            // label structure （收款方：X) above is trusted as-is.
+            if (!DupGuardLogic.isSuccessPageShape(texts, r.signal)) {
+                r.outcome = Outcome.NO_MERCHANT;
+                return r;
+            }
+            merchant = merchantNearAmount(texts, amt.index);
+        }
         if (merchant == null) {
             r.outcome = Outcome.NO_MERCHANT;
             return r;
@@ -345,6 +367,18 @@ public class AccessibilityPayParser {
         if (key == null || !key.equals(lastKey)) return false;
         long age = nowMs - lastTs;
         return age >= 0 && age < DEBOUNCE_MS;
+    }
+
+    /**
+     * v35 cross-title debounce key: package + amount + direction,
+     * deliberately WITHOUT the guessed merchant — the same payment
+     * re-firing from another window carries another title and must
+     * still debounce. Longer-window dedup lives in MergeLogic.
+     */
+    public static String amountDebounceKey(String pkg, long amountCents,
+                                           String direction) {
+        return (pkg == null ? "" : pkg) + "|" + amountCents + "|"
+                + (direction == null ? "" : direction);
     }
 
     /**

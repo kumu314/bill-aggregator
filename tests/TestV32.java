@@ -131,7 +131,10 @@ public class TestV32 {
         // Totals + check count
         long[] tot = BillScanParser.totals(BillScanParser.parseNodes(Arrays.asList(
                 "食堂", "12月18日 12:00", "-10.00",
-                "红包", "12月18日 13:00", "+5.00",
+                // v35: bare 红包 is a UI word, not a title; the old
+                // fixture only passed by borrowing 某商户 from the
+                // next row (the cross-row borrow v35 removes).
+                "微信红包", "12月18日 13:00", "+5.00",
                 "某商户", "-1.00"),
                 BillScanParser.SRC_WECHAT, now));
         ok(tot[0] == 1100 && tot[1] == 500 && tot[2] == 1, "totals");
@@ -190,9 +193,9 @@ public class TestV32 {
         ok(manifest.contains("SEND_MULTIPLE"), "share multiple filter");
         ok(manifest.contains("image/*") && manifest.contains("application/zip"),
                 "share mime types");
-        ok(manifest.contains("versionCode=\"34\""), "version 32");
+        ok(manifest.contains("versionCode=\"35\""), "version 32");
         String build = read("build.sh");
-        ok(build.contains("BillAgg-v34.apk") && build.contains("--version-code 34"),
+        ok(build.contains("BillAgg-v35.apk") && build.contains("--version-code 35"),
                 "build v32");
 
         System.out.println("TestV32 passed " + passed);

@@ -53,14 +53,14 @@ public class TestV29 {
         ok(read(base + "drawable/ic_stat_bill.xml").contains("viewportWidth=\"24\""),
                 "stat 24 viewport");
         String manifest = read("app/src/main/AndroidManifest.xml");
-        ok(manifest.contains("versionCode=\"34\""), "versionCode 30");
-        ok(manifest.contains("versionName=\"34.0\""), "versionName 30.0");
-        ok(read("build.sh").contains("BillAgg-v34.apk"), "build outputs v30");
+        ok(manifest.contains("versionCode=\"35\""), "versionCode 30");
+        ok(manifest.contains("versionName=\"35.0\""), "versionName 30.0");
+        ok(read("build.sh").contains("BillAgg-v35.apk"), "build outputs v30");
         ok(read("app/src/main/java/com/kumu/billagg/DbHelper.java")
-                .contains("null, 34)"), "db v30 no schema change");
+                .contains("null, 35)"), "db v30 no schema change");
         String main = read("app/src/main/java/com/kumu/billagg/MainActivity.java");
         ok(main.contains("三弧抱账"), "about logo story v30");
-        ok(main.contains("聚合账单 v34"), "about version v30");
+        ok(main.contains("聚合账单 v35"), "about version v30");
         ok(main.contains("R.mipmap.ic_launcher"), "in-app logo");
         System.out.println("TestV29 passed " + passed);
     }

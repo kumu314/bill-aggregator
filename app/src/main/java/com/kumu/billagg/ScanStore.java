@@ -18,6 +18,10 @@ public class ScanStore {
 
     public static final String PREFS = "bill_scan";
     private static final String KEY_ENABLED = "scan_enabled";
+    private static final String KEY_ENABLED_TS = "scan_enabled_ts";
+    /** v35: a forgotten scan mode must not keep reading chat pages
+     *  for days; it expires 30 minutes after being switched on. */
+    public static final long SCAN_TTL_MS = 30L * 60 * 1000;
     private static final String KEY_ROWS = "scan_rows";
     private static final String KEY_LAST_NODES = "last_nodes";
     private static final String KEY_LAST_PKG = "last_pkg";
@@ -29,11 +33,20 @@ public class ScanStore {
     }
 
     public static boolean isEnabled(Context ctx) {
-        return sp(ctx).getBoolean(KEY_ENABLED, false);
+        SharedPreferences p = sp(ctx);
+        if (!p.getBoolean(KEY_ENABLED, false)) return false;
+        long since = p.getLong(KEY_ENABLED_TS, 0);
+        if (since > 0 && System.currentTimeMillis() - since > SCAN_TTL_MS) {
+            p.edit().putBoolean(KEY_ENABLED, false).apply();
+            return false;
+        }
+        return true;
     }
 
     public static void setEnabled(Context ctx, boolean on) {
-        sp(ctx).edit().putBoolean(KEY_ENABLED, on).apply();
+        sp(ctx).edit().putBoolean(KEY_ENABLED, on)
+                .putLong(KEY_ENABLED_TS, on ? System.currentTimeMillis() : 0)
+                .apply();
     }
 
     public static synchronized List<BillScanParser.Row> rows(Context ctx) {

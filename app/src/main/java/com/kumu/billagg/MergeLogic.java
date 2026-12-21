@@ -30,8 +30,15 @@ public class MergeLogic {
     public static final String SRC_CARD = "饭卡";
     public static final String SRC_BANK = "银行卡";
     public static final long MERGE_WINDOW_MS = 20L * 60 * 1000;
+    /** v35: accessibility hits for the same payment arrive from many
+     *  windows with different titles; cross-title dup window. */
+    public static final long A11Y_DUP_WINDOW_MS = 10L * 60 * 1000;
 
-    public enum Result { INSERTED, MERGED_UPDATED, SKIPPED_HAS_MERCHANT, DUPLICATE }
+    public enum Result { INSERTED, MERGED_UPDATED, SKIPPED_HAS_MERCHANT, DUPLICATE,
+        /** v35: same amount/source/direction already recorded within
+         *  the a11y window under another title; not inserted, the
+         *  caller parks it as 疑似重复待确认 for the user. */
+        SUSPECT_DUPLICATE }
 
     public static class Entry {
         public long id; // db id, 0 if not persisted / in tests
@@ -42,6 +49,8 @@ public class MergeLogic {
         public long ts;
         public String category;
         public String note;
+        /** v35: "a11y" for accessibility-recognized entries, else "". */
+        public String origin = "";
 
         public Entry() { }
 
@@ -124,8 +133,34 @@ public class MergeLogic {
                 e.note = mergeNote(e.note, incoming.note);
                 return Result.SKIPPED_HAS_MERCHANT;
             }
-            // both placeholder or both real merchant: not a merge case,
-            // fall through and insert (dedup key above already guards exact reposts)
+            // v35: an existing chrome/group title （服务通知/群名/加载中）
+            // is a false merchant from an earlier window; a real
+            // merchant arriving later upgrades it in place.
+            if (!e.payeeMissing() && !incoming.payeeMissing()
+                    && DupGuardLogic.badMerchantTitle(e.title)
+                    && !DupGuardLogic.badMerchantTitle(incoming.title)) {
+                e.title = incoming.title;
+                if (!CategoryLogic.isGeneric(incoming.category)) {
+                    e.category = incoming.category;
+                }
+                e.note = mergeNote(e.note, incoming.note);
+                return Result.MERGED_UPDATED;
+            }
+            // v35 cross-title dedup: the same payment seen by the
+            // accessibility service on several windows (success page,
+            // official-account chat, group chat…) carries a different
+            // guessed title each time, so title-bearing dedup keys
+            // cannot stop it. One a11y entry per source+amount+
+            // direction per 10 minutes; later hits are parked as
+            // 疑似重复待确认 instead of inserted or silently dropped,
+            // so a true second same-amount payment stays recoverable.
+            if ("a11y".equals(incoming.origin)
+                    && !e.payeeMissing() && !incoming.payeeMissing()
+                    && Math.abs(e.ts - incoming.ts) <= A11Y_DUP_WINDOW_MS) {
+                return Result.SUSPECT_DUPLICATE;
+            }
+            // both placeholder or both real merchant (non-a11y):
+            // not a merge case, fall through and insert
         }
         store.add(incoming);
         return Result.INSERTED;

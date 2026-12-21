@@ -186,6 +186,40 @@ public class PayNotificationListener extends NotificationListenerService {
         }
     }
 
+    /** One structured log row for the v35 missed-entry self-check. */
+    public static class LogEntry {
+        public long ts;
+        public String source = "";
+        public String pkg = "";
+        public String label = "";
+        public String raw = "";
+        public String status = "";
+        public long cents;
+    }
+
+    /** Recent log entries, newest first (v35 漏记自查）. */
+    public static java.util.List<LogEntry> logEntries(Context ctx) {
+        java.util.List<LogEntry> out = new java.util.ArrayList<>();
+        try {
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            JSONArray arr = new JSONArray(sp.getString(KEY_LOG, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                LogEntry e = new LogEntry();
+                e.ts = o.optLong("ts");
+                e.source = o.optString("source", "");
+                e.pkg = o.optString("pkg", "");
+                e.label = o.optString("label", NotifParser.packageLabel(e.pkg));
+                e.raw = o.optString("raw", "");
+                e.status = o.optString("status",
+                        o.optBoolean("recorded") ? "已记账" : "未记账");
+                e.cents = o.optLong("cents", 0);
+                out.add(e);
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
     /** Timestamp of the newest log entry, or 0 if the log is empty (v6 status card). */
     public static long latestLogTs(Context ctx) {
         try {

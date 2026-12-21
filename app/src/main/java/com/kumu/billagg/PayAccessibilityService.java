@@ -85,9 +85,22 @@ public class PayAccessibilityService extends AccessibilityService {
                             hasSignal, "扫描模式：密码页已跳过（不解析、不存原文）");
                     return;
                 }
+                // v35: scan mode left on must not accumulate rows
+                // from chat/group windows — only bill-list-shaped
+                // pages (or pages with no chat chrome) are parsed.
+                if (DupGuardLogic.isChatLikePage(texts)
+                        && !DupGuardLogic.isBillListPage(texts)) {
+                    appendMetaThrottled(ctx, now, pkg, windowClass, texts.size(),
+                            hasSignal, "扫描模式：聊天页已跳过（只扫账单列表，"
+                                    + "未存页面文本）");
+                    if (!hasSignal) return;
+                }
                 String source = AccessibilityPayParser.sourceForPackage(pkg);
                 List<BillScanParser.Row> found =
-                        BillScanParser.parseNodes(texts, source, now);
+                        DupGuardLogic.isChatLikePage(texts)
+                                && !DupGuardLogic.isBillListPage(texts)
+                                ? new ArrayList<>()
+                                : BillScanParser.parseNodes(texts, source, now);
                 int added = ScanStore.merge(ctx, found);
                 ScanStore.recordDiag(ctx, pkg, texts.size(), found.size(), now);
                 if (added > 0 || texts.size() == 0) {
@@ -107,7 +120,10 @@ public class PayAccessibilityService extends AccessibilityService {
             AccessibilityPayParser.Result r = AccessibilityPayParser.parse(texts, pkg);
             switch (r.outcome) {
                 case OK: {
-                    String key = AccessibilityPayParser.debounceKey(pkg, r.amountCents, r.merchant);
+                    // v35 cross-title debounce: same payment from
+                    // another window carries another guessed title.
+                    String key = AccessibilityPayParser.amountDebounceKey(
+                            pkg, r.amountCents, r.direction);
                     if (AccessibilityPayParser.isDebounced(lastPayKey, lastPayTs, key, now)) return;
                     lastPayKey = key;
                     lastPayTs = now;
@@ -119,12 +135,21 @@ public class PayAccessibilityService extends AccessibilityService {
                     MergeLogic.Entry e = new MergeLogic.Entry(
                             r.source, r.amountCents, r.direction, r.merchant, now,
                             category, "无障碍识别（支付成功页）");
+                    e.origin = "a11y";
                     MergeLogic.Result mr = db.insertNotification(e);
                     String status;
                     switch (mr) {
                         case MERGED_UPDATED: status = "已合并补全对方"; break;
                         case INSERTED: status = "已记账"; break;
                         case SKIPPED_HAS_MERCHANT: status = "已合并（已有对方）"; break;
+                        case SUSPECT_DUPLICATE:
+                            // Same amount already recorded minutes ago
+                            // under another title: park for the user
+                            // instead of inserting a second copy.
+                            PendingDupStore.add(ctx, e);
+                            status = "疑似重复待确认（同额已有一笔，未重复入账，"
+                                    + "在导入页清理工具里可保留）";
+                            break;
                         default: status = "重复已跳过"; break;
                     }
                     appendLog(ctx, now, pkg, windowClass, texts.size(), true,
@@ -140,11 +165,15 @@ public class PayAccessibilityService extends AccessibilityService {
                     if (AccessibilityPayParser.isDebounced(lastPayKey, lastPayTs, key, now)) return;
                     lastPayKey = key;
                     lastPayTs = now;
-                    String what = r.outcome == AccessibilityPayParser.Outcome.NO_MERCHANT
+                    boolean chatLike = DupGuardLogic.isChatLikePage(texts);
+                    String what = chatLike
+                            ? "聊天页含支付字样，已按非支付页跳过，未记账"
+                            : r.outcome == AccessibilityPayParser.Outcome.NO_MERCHANT
                             ? "读到金额 " + DbHelper.fmt(r.amountCents) + " 没读到商户，未记账"
                             : "读到支付信号（" + r.signal + "）没读到金额，未记账";
+                    // Chat text is never stored, even redacted.
                     appendLog(ctx, now, pkg, windowClass, texts.size(), true,
-                            "支付页 " + what, redactedJoin(texts));
+                            "支付页 " + what, chatLike ? "" : redactedJoin(texts));
                     break;
                 }
                 case PASSWORD_PAGE:

@@ -257,6 +257,9 @@ public class BillScanParser {
         String s = t.trim();
         if (s.length() < 2 || s.length() > 40) return false;
         if (isExcluded(s) || isUiWord(s)) return false;
+        // v35: 服务通知/正在加载/群名 are window chrome, never a
+        // bill row title (2026-12-21 false records).
+        if (DupGuardLogic.badMerchantTitle(s)) return false;
         if (amountNode(s) != null) return false;
         if (isDateOnly(s)) return false;
         if (TIME_ONLY.matcher(s).matches()) return false;
@@ -293,6 +296,7 @@ public class BillScanParser {
             // merchant/time row shape; excluded neighbours kill the row.
             String title = null;
             long ts = -1;
+            int timeIdx = -1;
             String around = "";
             boolean excludedNeighbour = false;
             // Title: nearest preceding plausible node wins (list rows
@@ -322,10 +326,15 @@ public class BillScanParser {
                 if (pass == 0) {
                     if (ts < 0) {
                         long pt = parseTime(n, ctx, now);
-                        if (pt > 0) ts = pt;
+                        if (pt > 0) { ts = pt; timeIdx = j; }
                     }
                     around += n + " ";
                 } else if (title == null && plausibleTitle(n)
+                        // v35: row time already sits above the amount,
+                        // so a title below belongs to the next row;
+                        // borrowing it turned chrome rows into copies
+                        // of the next merchant.
+                        && !(j > idx && timeIdx >= 0 && timeIdx < idx)
                         && parseTime(n, new Ctx(), now) < 0) {
                     title = n;
                 }

@@ -90,7 +90,7 @@ public class TestV27 {
             "renderChips", "添加参与人", "移除参与人",
             "UsabilityLogic.parsePeople", "UsabilityLogic.addPerson",
             "选择开始日期", "选择结束日期", "选择存钱日期",
-            "聚合账单 v34",
+            "聚合账单 v35",
         };
         for (String w : wired) ok(main.contains(w), "wired: " + w);
         String[] gone = {
