@@ -329,7 +329,7 @@ public class MainActivity extends Activity {
         // below is the app's only title. Icon lightness follows mode.
         getWindow().setStatusBarColor(DesignTokens.statusBarColor(pal));
         getWindow().setNavigationBarColor(DesignTokens.navigationBarColor(pal));
-        getWindow().getDecorView().setSystemUiVisibility(dark ? 0
+        getWindow().getDecorView().setSystemUiVisibility(pal.dark ? 0
                 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                         | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         db = new DbHelper(this);
@@ -385,15 +385,15 @@ public class MainActivity extends Activity {
         // FAB: 记一笔 in the thumb zone (header button kept too).
         fabBtn = new Button(this);
         fabBtn.setText("+");
-        fabBtn.setTextSize(24);
+        fabBtn.setTextSize(20);
         fabBtn.setMinWidth(0);
         fabBtn.setMinHeight(0);
         fabBtn.setPadding(0, 0, 0, 0);
         fabBtn.setTextColor(C_ON_PRIMARY);
-        fabBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        fabBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         fabBtn.setAllCaps(false);
         fabBtn.setStateListAnimator(null);
-        fabBtn.setBackground(rippleBg(C_PRIMARY_TEXT, 0, 28));
+        fabBtn.setBackground(rippleBg(C_PRIMARY, 0, DesignTokens.RADIUS_PILL_DP));
         fabBtn.setTextColor(Color.WHITE);
         fabBtn.setElevation(dp(6));
         fabBtn.setContentDescription("记一笔");
@@ -419,8 +419,7 @@ public class MainActivity extends Activity {
         boolean quickAdd = getIntent() != null
                 && getIntent().getBooleanExtra("quick_add", false);
         if (quickAdd || settingBool("quick_open", false)) {
-            new android.os.Handler(android.os.Looper.getMainLooper())
-                    .postDelayed(() -> showTxDialog(null), 350);
+            showTxDialog(null); // v37: no artificial delay
         }
         handleShareIntent(getIntent());
     }
@@ -572,15 +571,17 @@ public class MainActivity extends Activity {
     private RippleDrawable rippleBg(int fill, int strokeColor, int radiusDp) {
         GradientDrawable content = rounded(fill, strokeColor, radiusDp);
         GradientDrawable mask = rounded(Color.WHITE, 0, radiusDp);
-        int ripple = Color.argb(darkMode ? 70 : 46,
-                Color.red(C_PRIMARY_TEXT), Color.green(C_PRIMARY_TEXT),
-                Color.blue(C_PRIMARY_TEXT));
+        // v37: white ripple on dark paper, primary tint on light.
+        int ripple = darkMode ? Color.argb(46, 255, 255, 255)
+                : Color.argb(46, Color.red(C_PRIMARY_TEXT),
+                        Color.green(C_PRIMARY_TEXT), Color.blue(C_PRIMARY_TEXT));
         return new RippleDrawable(ColorStateList.valueOf(ripple), content, mask);
     }
 
     /** Light haptic for key moments only; respects the system toggle. */
     private void haptic(View v, int constant) {
         try {
+            if (db != null && !settingBool("key_haptic", true)) return;
             if (Settings.System.getInt(getContentResolver(),
                     Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0) return;
             v.performHapticFeedback(constant);
@@ -614,7 +615,7 @@ public class MainActivity extends Activity {
     private TextView text(String s, int sizeSp, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(sizeSp);
+        t.setTextSize(DesignTokens.snapTypeSp(sizeSp)); // v37 7-tier scale
         t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setLineSpacing(0, DesignTokens.LINE_HEIGHT);
@@ -629,23 +630,34 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    private LinearLayout card() {
+    /** v37 「账本纸面」section: transparent on the page (no gray fill,
+     *  no triple inset — text starts at the 16dp page margin), split
+     *  from the next section by 28dp whitespace; hairlines come from
+     *  divider() between rows. Fill whitelist: primary button /
+     *  selected chip / input / dialog / danger banner / keypad / FAB.
+     *  The old card() name is kept so every call site flips at once. */
+    private LinearLayout section() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(rounded(C_CARD, 0, DesignTokens.CARD_RADIUS_DP));
+        c.setBackgroundColor(Color.TRANSPARENT);
         c.setElevation(0);
-        c.setPadding(dp(DesignTokens.CARD_PADDING_DP), dp(DesignTokens.CARD_PADDING_DP),
-                dp(DesignTokens.CARD_PADDING_DP), dp(DesignTokens.CARD_PADDING_DP));
+        c.setPadding(0, 0, 0, 0);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(DesignTokens.CARD_GAP_DP);
+        lp.bottomMargin = dp(DesignTokens.SECTION_GAP_DP);
         c.setLayoutParams(lp);
         return c;
     }
 
+    private LinearLayout card() { return section(); }
+
     private TextView sectionTitle(String s) {
-        TextView t = text(s, DesignTokens.CARD_TITLE_SP, C_INK, true);
-        t.setPadding(0, 0, 0, dp(8));
+        // v37 eyebrow: 12sp muted, letter-spaced, medium — a ledger
+        // column head, not a card title competing with content.
+        TextView t = text(s, DesignTokens.SECTION_EYEBROW_SP, C_MUTED, true);
+        t.setTextSize(DesignTokens.SECTION_EYEBROW_SP);
+        t.setLetterSpacing(DesignTokens.SECTION_LETTER_SPACING);
+        t.setPadding(0, 0, 0, dp(10));
         return t;
     }
 
@@ -662,6 +674,7 @@ public class MainActivity extends Activity {
         b.setMinWidth(0);
         b.setSingleLine(true);
         b.setEllipsize(TextUtils.TruncateAt.END);
+        b.setFontFeatureSettings("tnum"); // v37 tabular figures on buttons too
         return b;
     }
 
@@ -676,7 +689,8 @@ public class MainActivity extends Activity {
     private Button secondaryButton(String s) {
         Button b = baseButton(s);
         b.setTextColor(C_INK);
-        b.setBackground(rippleBg(C_TRACK, 0, DesignTokens.SMALL_RADIUS_DP));
+        b.setBackground(rippleBg(Color.TRANSPARENT, C_BORDER,
+                DesignTokens.RADIUS_CONTROL_DP)); // v37 paper: outline, no fill
         return b;
     }
 
@@ -697,7 +711,7 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(24), dp(24));
         lp.gravity = Gravity.CENTER;
         f.addView(iv, lp);
-        f.setBackground(rippleBg(Color.TRANSPARENT, 0, 24));
+        f.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_PILL_DP));
         f.setClickable(true);
         f.setFocusable(true);
         f.setContentDescription(desc);
@@ -732,7 +746,7 @@ public class MainActivity extends Activity {
     private Button dangerButton(String s) {
         Button b = baseButton(s);
         b.setTextColor(C_EXPENSE);
-        b.setBackground(rippleBg(C_DANGER_BG, C_DANGER_BORDER, 12));
+        b.setBackground(rippleBg(C_DANGER_BG, C_DANGER_BORDER, DesignTokens.RADIUS_CONTROL_DP));
         return b;
     }
 
@@ -747,7 +761,7 @@ public class MainActivity extends Activity {
         b.setMinWidth(0);
         b.setMinHeight(0);
         b.setPadding(0, 0, 0, 0);
-        b.setBackground(rippleBg(Color.TRANSPARENT, 0, 24));
+        b.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_PILL_DP));
         b.setContentDescription(desc);
         if (desc != null && !desc.isEmpty()) {
             b.setTooltipText(desc);
@@ -762,7 +776,7 @@ public class MainActivity extends Activity {
         // v16: 40dp visual height; containing rows pad to a 48dp touch
         // strip. Width wraps content (minWidth zeroed in baseButton).
         b.setMinHeight(dp(DesignTokens.CHIP_VISUAL_DP));
-        b.setPadding(dp(14), dp(2), dp(14), dp(2));
+        b.setPadding(dp(12), dp(2), dp(12), dp(2));
         styleChip(b, selected);
         return b;
     }
@@ -771,11 +785,12 @@ public class MainActivity extends Activity {
         if (selected) {
             b.setTextColor(C_ON_PRIMARY);
             b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            b.setBackground(rippleBg(C_PRIMARY, 0, 24));
+            b.setBackground(rippleBg(C_PRIMARY, 0, DesignTokens.RADIUS_CONTROL_DP));
         } else {
             b.setTextColor(C_MUTED);
             b.setTypeface(Typeface.DEFAULT);
-            b.setBackground(rippleBg(C_TRACK, 0, 24));
+            b.setBackground(rippleBg(Color.TRANSPARENT, C_BORDER,
+                    DesignTokens.RADIUS_CONTROL_DP)); // v37 unselected chip: outline
         }
     }
 
@@ -786,13 +801,14 @@ public class MainActivity extends Activity {
         e.setTextSize(15);
         e.setTextColor(C_INK);
         e.setHintTextColor(C_MUTED);
-        e.setBackground(rounded(C_INPUT_BG, 0, DesignTokens.SMALL_RADIUS_DP));
+        e.setBackground(rounded(C_INPUT_BG, C_BORDER, DesignTokens.RADIUS_CONTROL_DP));
         e.setPadding(dp(14), dp(10), dp(14), dp(10));
         e.setMinHeight(dp(DesignTokens.INPUT_MIN_DP));
         e.setFontFeatureSettings("tnum");
         e.setSingleLine(true);
         e.setOnFocusChangeListener((v, hasFocus) -> e.setBackground(
-                rounded(C_INPUT_BG, hasFocus ? C_PRIMARY_TEXT : 0, DesignTokens.SMALL_RADIUS_DP)));
+                rounded(C_INPUT_BG, hasFocus ? C_PRIMARY_TEXT : C_BORDER,
+                        DesignTokens.RADIUS_CONTROL_DP)));
         return e;
     }
 
@@ -806,10 +822,10 @@ public class MainActivity extends Activity {
     private View bar(double fraction, int color) {
         LinearLayout track = new LinearLayout(this);
         track.setOrientation(LinearLayout.HORIZONTAL);
-        track.setBackground(rounded(C_TRACK, 0, 4));
+        track.setBackground(rounded(C_TRACK, 0, DesignTokens.RADIUS_PILL_DP));
         double f = Math.max(0, Math.min(1, fraction));
         View fill = new View(this);
-        fill.setBackground(rounded(color, 0, 4));
+        fill.setBackground(rounded(color, 0, DesignTokens.RADIUS_PILL_DP));
         track.addView(fill, new LinearLayout.LayoutParams(0, dp(6), (float) Math.max(f, 0.001)));
         View rest = new View(this);
         track.addView(rest, new LinearLayout.LayoutParams(0, dp(6), (float) Math.max(1 - f, 0.001)));
@@ -848,8 +864,7 @@ public class MainActivity extends Activity {
     /** Coloured circle with a 22dp line icon, as in drawer/todo rows. */
     private FrameLayout circleIcon(int iconType, int color) {
         FrameLayout f = new FrameLayout(this);
-        f.setBackground(oval(Color.argb(38, Color.red(color),
-                Color.green(color), Color.blue(color))));
+        f.setBackgroundColor(Color.TRANSPARENT); // v37: glyph only, no tinted disc
         IconView iv = new IconView(this, iconType, color);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 dp(DesignTokens.ROW_ICON_DP), dp(DesignTokens.ROW_ICON_DP));
@@ -878,8 +893,10 @@ public class MainActivity extends Activity {
 
     /** Drawer group label: 12sp muted, breathing room above. */
     private TextView groupLabel(String label) {
-        TextView t = text(label, DesignTokens.GROUP_LABEL_SP, C_MUTED, true);
-        t.setPadding(dp(4), dp(16), dp(4), dp(4));
+        TextView t = text(label, DesignTokens.SECTION_EYEBROW_SP, C_MUTED, true);
+        t.setTextSize(DesignTokens.SECTION_EYEBROW_SP);
+        t.setLetterSpacing(DesignTokens.SECTION_LETTER_SPACING);
+        t.setPadding(0, dp(20), 0, dp(6));
         return t;
     }
 
@@ -889,8 +906,7 @@ public class MainActivity extends Activity {
         LinearLayout c = card();
         c.addView(text(label, DesignTokens.SUB_TEXT_SP, C_MUTED, false));
         TextView big = text(amount, DesignTokens.SUMMARY_AMOUNT_SP, amountColor, true);
-        big.setSingleLine(true);
-        big.setEllipsize(TextUtils.TruncateAt.END);
+        big.setSingleLine(true); // v37: amounts never ellipsize
         big.setPadding(0, dp(2), 0, dp(2));
         c.addView(big);
         if (sub != null && !sub.isEmpty()) {
@@ -931,15 +947,11 @@ public class MainActivity extends Activity {
             rt.setGravity(Gravity.END);
             row.addView(rt);
         }
-        if (chevron) {
-            IconView chev = new IconView(this, IconView.CHEVRON, C_MUTED);
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(18), dp(18));
-            clp.leftMargin = dp(4);
-            row.addView(chev, clp);
-        }
+        // v37: no chevron furniture on paper rows (chevron param kept
+        // for call-site compatibility).
         if (click != null) {
             row.setBackground(rippleBg(Color.TRANSPARENT, 0,
-                    DesignTokens.SMALL_RADIUS_DP));
+                    DesignTokens.RADIUS_CONTROL_DP));
             row.setClickable(true);
             row.setFocusable(true);
             row.setContentDescription(title);
@@ -968,7 +980,7 @@ public class MainActivity extends Activity {
                                    String sub, String buttonText, Runnable action) {
         LinearLayout c = card();
         c.setGravity(Gravity.CENTER_HORIZONTAL);
-        c.setPadding(dp(16), dp(24), dp(16), dp(24));
+        c.setPadding(0, dp(24), 0, dp(24));
         c.addView(circleIcon(iconType, color));
         TextView t = text(title, DesignTokens.CARD_TITLE_SP, C_INK, true);
         t.setGravity(Gravity.CENTER);
@@ -1012,6 +1024,8 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) c.getLayoutParams();
         lp.bottomMargin = 0;
         c.setLayoutParams(lp);
+        // dialog surface is on the v37 fill whitelist
+        c.setBackground(rounded(C_CARD, 0, DesignTokens.RADIUS_DIALOG_DP));
         c.setPadding(dp(16), dp(6), dp(16), dp(6));
         boolean firstRow = true;
         while (rows.getChildCount() > 0) {
@@ -1026,9 +1040,9 @@ public class MainActivity extends Activity {
     }
 
     private TextView emptyState(String s) {
-        TextView t = text(s, 14, C_MUTED, false);
+        TextView t = text(s, 13, C_MUTED, false);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(16), dp(22), dp(16), dp(22));
+        t.setPadding(0, dp(22), 0, dp(22));
         t.setLineSpacing(0, 1.35f);
         return t;
     }
@@ -1061,7 +1075,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(dp(4), dp(44));
         barLp.rightMargin = dp(10);
         h.row.addView(h.bar, barLp);
-        h.icon = iconCircle("", 40);
+        h.icon = iconCircle("", 36);
         h.row.addView(h.icon);
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.VERTICAL);
@@ -1086,11 +1100,11 @@ public class MainActivity extends Activity {
     }
 
     private void bindTxRow(TxRowViews h, DbHelper.Tx t, boolean showDate) {
-        h.bar.setBackground(rounded(sourceColor(t.source), 0, 2));
+        h.bar.setBackground(rounded(sourceColor(t.source), 0, DesignTokens.RADIUS_PILL_DP));
         int catColor = categoryColor(t.category);
         h.icon.setText(CategoryLogic.iconChar(t.category));
         h.icon.setTextColor(catColor);
-        h.icon.setBackground(oval(Color.argb(34,
+        h.icon.setBackground(oval(Color.argb(22,
                 Color.red(catColor), Color.green(catColor), Color.blue(catColor))));
         boolean pending = UiLogic.isPending(t.title);
         h.title.setText(t.title == null || t.title.isEmpty()
@@ -1131,7 +1145,7 @@ public class MainActivity extends Activity {
     private LinearLayout buildTxRow(DbHelper.Tx t, boolean showDate) {
         TxRowViews h = createTxRowViews();
         bindTxRow(h, t, showDate);
-        h.row.setBackground(rippleBg(C_CARD, 0, 12));
+        h.row.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
         h.row.setClickable(true);
         h.row.setFocusable(true);
         return h.row;
@@ -1158,13 +1172,13 @@ public class MainActivity extends Activity {
         homeStickyBar = sticky;
         sticky.setOrientation(LinearLayout.HORIZONTAL);
         sticky.setGravity(Gravity.CENTER_VERTICAL);
-        sticky.setBackgroundColor(Color.BLACK);
+        sticky.setBackgroundColor(C_BG);
         sticky.setPadding(dp(6), 0, dp(6), 0);
         sticky.setElevation(dp(4));
         View mBtn = iconTouch(IconView.MENU, Color.WHITE, "菜单");
         mBtn.setOnClickListener(v -> showDrawer());
         sticky.addView(mBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        homeStickyTitle = text("", 16, Color.WHITE, true);
+        homeStickyTitle = text("", 17, C_INK, true);
         homeStickyTitle.setSingleLine(true);
         homeStickyTitle.setEllipsize(TextUtils.TruncateAt.END);
         homeStickyTitle.setGravity(Gravity.CENTER);
@@ -1201,9 +1215,9 @@ public class MainActivity extends Activity {
         // hero: month + balance
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setBackground(rounded(C_HERO, 0, DesignTokens.CARD_RADIUS_DP));
+        hero.setBackground(rounded(C_HERO, 0, DesignTokens.RADIUS_DIALOG_DP));
         hero.setElevation(dp(2));
-        hero.setPadding(dp(20), dp(18), dp(20), dp(18));
+        hero.setPadding(dp(20), dp(16), dp(20), dp(16));
         LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         heroLp.bottomMargin = dp(12);
@@ -1234,7 +1248,7 @@ public class MainActivity extends Activity {
             LinearLayout banner = new LinearLayout(this);
             banner.setOrientation(LinearLayout.HORIZONTAL);
             banner.setGravity(Gravity.CENTER_VERTICAL);
-            banner.setBackground(rippleBg(C_DANGER_BG, C_DANGER_BORDER, 14));
+            banner.setBackground(rippleBg(C_DANGER_BG, C_DANGER_BORDER, DesignTokens.RADIUS_DIALOG_DP)); // danger banner: fill whitelist
             banner.setPadding(dp(16), dp(12), dp(76), dp(12)); // v16 FAB clearance
             banner.setMinimumHeight(dp(DesignTokens.TOUCH_MIN_DP));
             banner.setClickable(true);
@@ -1317,7 +1331,7 @@ public class MainActivity extends Activity {
                 line.addView(text(DbHelper.fmt(e.getValue()) + "  " + String.format(Locale.CHINA, "%.0f%%", pct),
                         14, C_INK, true));
                 final String catName = e.getKey();
-                line.setBackground(rippleBg(C_CARD, 0, 10));
+                line.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
                 line.setClickable(true);
                 line.setFocusable(true);
                 line.setMinimumHeight(dp(DesignTokens.TOUCH_MIN_DP));
@@ -1351,7 +1365,7 @@ public class MainActivity extends Activity {
             hint.setPadding(dp(4), dp(10), dp(4), dp(6));
             hint.setMinHeight(dp(DesignTokens.TOUCH_MIN_DP));
             hint.setGravity(Gravity.CENTER_VERTICAL);
-            hint.setBackground(rippleBg(C_CARD, 0, 10));
+            hint.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             hint.setClickable(true);
             hint.setFocusable(true);
             hint.setOnClickListener(v -> showTab(1));
@@ -1363,9 +1377,9 @@ public class MainActivity extends Activity {
     private LinearLayout summaryCard(String label, long cents, int color, boolean left) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(rounded(C_CARD, C_BORDER, 16));
-        c.setElevation(dp(1));
-        c.setPadding(dp(16), dp(14), dp(16), dp(14));
+        c.setBackgroundColor(Color.TRANSPARENT); // v37 paper summary
+        c.setElevation(0);
+        c.setPadding(0, dp(4), 0, dp(4));
         c.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView l = text((left ? "↓ " : "↑ ") + label, 13, color, true);
         c.addView(l);
@@ -1385,7 +1399,7 @@ public class MainActivity extends Activity {
     private View buildDetailPage() {
         LinearLayout ll = new LinearLayout(this);
         ll.setOrientation(LinearLayout.VERTICAL);
-        ll.setPadding(dp(14), dp(8), dp(14), dp(8));
+        ll.setPadding(dp(16), dp(8), dp(16), dp(8));
 
         detailSearch = input("搜索商户 / 分类 / 来源 / 备注", null);
         detailSearch.setInputType(InputType.TYPE_CLASS_TEXT);
@@ -1418,14 +1432,14 @@ public class MainActivity extends Activity {
             chipRow.addView(b);
             filterBtns[i] = b;
         }
-        chipRow.setPadding(0, dp(7), 0, dp(7)); // 34 visual + 14 = 48 touch strip
+        chipRow.setPadding(0, dp(8), 0, dp(8)); // 32 visual + 16 = 48 touch strip
         chipScroll.addView(chipRow);
         ll.addView(chipScroll);
 
         LinearLayout dirRow = new LinearLayout(this);
         dirRow.setOrientation(LinearLayout.HORIZONTAL);
         dirRow.setGravity(Gravity.CENTER_VERTICAL);
-        dirRow.setPadding(0, dp(7), 0, dp(7));
+        dirRow.setPadding(0, dp(8), 0, dp(8));
         dirFilterBtns = new Button[DIR_FILTERS.length];
         String[] dirLabels = {"全部方向", "支出", "收入"};
         for (int i = 0; i < DIR_FILTERS.length; i++) {
@@ -1566,9 +1580,11 @@ public class MainActivity extends Activity {
                     row = new LinearLayout(MainActivity.this);
                     row.setOrientation(LinearLayout.HORIZONTAL);
                     row.setGravity(Gravity.CENTER_VERTICAL);
-                    row.setPadding(dp(4), dp(16), dp(4), dp(8));
-                    label = text("", 14, C_INK, true);
-                    summary = text("", 12, C_MUTED, false);
+                    row.setPadding(0, dp(20), 0, dp(6));
+                    label = text("", 12, C_MUTED, true);
+                    label.setTextSize(12);
+                    label.setLetterSpacing(DesignTokens.SECTION_LETTER_SPACING);
+                    summary = text("", 13, C_MUTED, false);
                     row.addView(label, new LinearLayout.LayoutParams(
                             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
                     row.addView(summary);
@@ -1591,8 +1607,10 @@ public class MainActivity extends Activity {
             } else {
                 LinearLayout cardRow = new LinearLayout(MainActivity.this);
                 cardRow.setOrientation(LinearLayout.VERTICAL);
-                cardRow.setBackground(rippleBg(C_CARD, C_BORDER, 14));
-                cardRow.setPadding(dp(12), dp(2), dp(12), dp(2));
+                // v37: hairline row on paper, not a filled card per tx
+                cardRow.setBackground(rippleBg(Color.TRANSPARENT, 0,
+                        DesignTokens.RADIUS_CONTROL_DP));
+                cardRow.setPadding(0, dp(2), 0, dp(2));
                 cardRow.setClickable(true);
                 cardRow.setFocusable(true);
                 holder = createTxRowViews();
@@ -1600,9 +1618,7 @@ public class MainActivity extends Activity {
                 wrap = new LinearLayout(MainActivity.this);
                 wrap.setOrientation(LinearLayout.VERTICAL);
                 wrap.addView(cardRow);
-                View spacer = new View(MainActivity.this);
-                wrap.addView(spacer, new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, dp(8)));
+                wrap.addView(divider());
                 wrap.setLayoutParams(new AbsListView.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1627,7 +1643,7 @@ public class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(rounded(C_CARD, 0, 14));
+        bar.setBackground(rounded(C_CARD, C_BORDER, DesignTokens.RADIUS_DIALOG_DP)); // floating bar: dialog whitelist
         bar.setPadding(dp(16), dp(6), dp(8), dp(6));
         bar.setElevation(dp(6));
         TextView tv = text(msg, 14, C_INK, false);
@@ -1885,11 +1901,35 @@ public class MainActivity extends Activity {
             else closeEntry(st);
         };
         renderEntryMain(st);
+        if (animationsEnabled()) { // v37 entry enter: rise + fade 240ms
+            st.root.setAlpha(0f);
+            st.root.setTranslationY(dp(24));
+            st.root.animate().alpha(1f).translationY(0f)
+                    .setDuration(DesignTokens.ENTRY_ENTER_MS).start();
+        }
     }
 
     private void closeEntry(EntryState st) {
         overlayBackHandler = null;
+        if (animationsEnabled() && st.root != null && st.root.getParent() != null
+                && overlayView == st.root) {
+            // v37 entry exit 160ms, then the real close/refresh.
+            final View root = st.root;
+            overlayView = null;
+            root.animate().alpha(0f).translationY(dp(16))
+                    .setDuration(DesignTokens.ENTRY_EXIT_MS)
+                    .withEndAction(() -> {
+                        pageHost.removeView(root);
+                        finishCloseEntry(st);
+                    }).start();
+            return;
+        }
         closeOverlay();
+        finishCloseEntry(st);
+    }
+
+    private void finishCloseEntry(EntryState st) {
+        if (fabBtn != null) fabBtn.setVisibility(currentTab == 3 ? View.GONE : View.VISIBLE);
         refreshOverview();
         refreshDetail();
         // v34: entry opened from a calendar day returns to the calendar
@@ -1950,7 +1990,7 @@ public class MainActivity extends Activity {
             cell.setGravity(Gravity.CENTER_HORIZONTAL);
             TextView tv = epText(names[i], 16, sel ? Color.WHITE : EP_GRAY, sel);
             tv.setGravity(Gravity.CENTER);
-            tv.setPadding(dp(18), dp(10), dp(18), dp(4));
+            tv.setPadding(dp(16), dp(10), dp(16), dp(4));
             cell.addView(tv);
             View line = new View(this);
             line.setBackgroundColor(sel ? Color.WHITE : Color.TRANSPARENT);
@@ -2015,7 +2055,7 @@ public class MainActivity extends Activity {
 
         // ---- category grid (upper half, scrollable, deep-gray) ----
         final ScrollView gridScroll = new ScrollView(this);
-        gridScroll.setBackgroundColor(EP_CARD);
+        gridScroll.setBackgroundColor(Color.TRANSPARENT); // v37 paper grid
         gridScroll.setVerticalScrollBarEnabled(false);
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
@@ -2034,8 +2074,8 @@ public class MainActivity extends Activity {
             LinearLayout recentRow = new LinearLayout(this);
             recentRow.setOrientation(LinearLayout.HORIZONTAL);
             recentRow.setGravity(Gravity.CENTER_VERTICAL);
-            recentRow.setPadding(dp(6), dp(2), dp(6), dp(6));
-            TextView recentLab = epText("常用", 12, EP_GRAY, false);
+            recentRow.setPadding(dp(6), dp(8), dp(6), dp(8)); // 32 visual + 16 = 48 touch
+            TextView recentLab = epText("常用", 13, EP_GRAY, false);
             recentLab.setPadding(dp(4), 0, dp(8), 0);
             recentRow.addView(recentLab);
             for (String rc : recentCats) {
@@ -2046,9 +2086,10 @@ public class MainActivity extends Activity {
                         catOrderText(st.income)));
                 rb.setTextSize(13);
                 rb.setTextColor(selRc ? Color.WHITE : EP_GRAY);
-                rb.setMinHeight(dp(48));
+                rb.setMinHeight(dp(32));
                 rb.setPadding(dp(14), 0, dp(14), 0);
-                rb.setBackground(rippleBg(selRc ? EP_BLUE : EP_KEY, 0, 999));
+                rb.setBackground(rippleBg(selRc ? DesignTokens.NIGHT.primary : Color.TRANSPARENT,
+                        selRc ? 0 : DesignTokens.NIGHT.border, DesignTokens.RADIUS_CONTROL_DP));
                 rb.setContentDescription("常用分类" + rb.getText());
                 rb.setOnClickListener(v -> {
                     st.category = pick;
@@ -2057,7 +2098,7 @@ public class MainActivity extends Activity {
                     renderEntryMain(st);
                 });
                 LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+                        ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
                 rlp.rightMargin = dp(8);
                 recentRow.addView(rb, rlp);
             }
@@ -2073,7 +2114,7 @@ public class MainActivity extends Activity {
                 int idx = r * 5 + c;
                 if (idx >= groups.size()) {
                     row.addView(new View(this),
-                            new LinearLayout.LayoutParams(0, dp(72), 1));
+                            new LinearLayout.LayoutParams(0, dp(DesignTokens.CATEGORY_CELL_DP), 1));
                     continue;
                 }
                 final EntryPageLogic.Group gr = groups.get(idx);
@@ -2092,16 +2133,9 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(dp(26), dp(26));
                 ivLp.gravity = Gravity.CENTER;
                 iconBox.addView(iv, ivLp);
-                if (gr.hasSubs()) {
-                    View dot = new View(this);
-                    dot.setBackground(oval(sel ? EP_BLUE : EP_GRAY));
-                    FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(dp(6), dp(6));
-                    dotLp.gravity = Gravity.END | Gravity.BOTTOM;
-                    dotLp.setMargins(0, 0, dp(3), dp(3));
-                    iconBox.addView(dot, dotLp);
-                }
-                cell.addView(iconBox, new LinearLayout.LayoutParams(dp(44), dp(44)));
-                TextView nm = epText(groupLabel(st.income, gr), 12,
+                // v37: no 6dp sub-dot; expanded strip shows subs.
+                cell.addView(iconBox, new LinearLayout.LayoutParams(dp(DesignTokens.CATEGORY_ICON_DP), dp(DesignTokens.CATEGORY_ICON_DP)));
+                TextView nm = epText(groupLabel(st.income, gr), 13,
                         sel ? EP_BLUE : EP_GRAY, sel);
                 nm.setSingleLine(true);
                 nm.setEllipsize(TextUtils.TruncateAt.END);
@@ -2110,7 +2144,7 @@ public class MainActivity extends Activity {
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 cell.setClickable(true); cell.setFocusable(true);
                 cell.setContentDescription("分类" + gr.name);
-                cell.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+                cell.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
                 cell.setOnClickListener(v -> {
                     st.gridScrollY = gridScroll.getScrollY();
                     if (gr.hasSubs()) {
@@ -2124,7 +2158,7 @@ public class MainActivity extends Activity {
                     haptic(v, HapticFeedbackConstants.CLOCK_TICK);
                     renderEntryMain(st);
                 });
-                row.addView(cell, new LinearLayout.LayoutParams(0, dp(72), 1));
+                row.addView(cell, new LinearLayout.LayoutParams(0, dp(DesignTokens.CATEGORY_CELL_DP), 1));
             }
             grid.addView(row);
             if (expanded != null) grid.addView(buildSubStrip(st, expanded, expandedIdxInRow, gridScroll));
@@ -2158,10 +2192,9 @@ public class MainActivity extends Activity {
         });
         amtRow.addView(etNote, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        final TextView amtTv = epText(EntryPageLogic.displayAmount(st.expr), 30,
+        final TextView amtTv = epText(EntryPageLogic.displayAmount(st.expr), 28,
                 st.income ? EP_BLUE : EP_PINK, true);
-        amtTv.setSingleLine(true);
-        amtTv.setEllipsize(TextUtils.TruncateAt.START);
+        amtTv.setSingleLine(true); // amount never ellipsizes; size steps down
         amtTv.setGravity(Gravity.END);
         amtRow.addView(amtTv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -2183,11 +2216,11 @@ public class MainActivity extends Activity {
                 final String key = k;
                 Button kb = baseButton(k);
                 boolean isSave = "保存".equals(k);
-                kb.setTextSize(isSave || "再记".equals(k) ? 16 : 21);
+                kb.setTextSize(isSave || "再记".equals(k) ? 15 : 20);
                 kb.setTextColor(isSave ? Color.WHITE
                         : ("再记".equals(k) && !st.isNew) ? DesignTokens.ENTRY_DISABLED : Color.WHITE);
-                if (isSave) kb.setTypeface(Typeface.DEFAULT_BOLD);
-                kb.setBackground(rippleBg(isSave ? (st.income ? EP_BLUE : EP_PINK) : EP_KEY, 0, DesignTokens.KEY_RADIUS_DP));
+                if (isSave) kb.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                kb.setBackground(rippleBg(isSave ? (st.income ? DesignTokens.NIGHT.primary : EP_PINK) : EP_KEY, 0, DesignTokens.KEY_RADIUS_DP));
                 kb.setContentDescription(isSave ? "保存" : "再记".equals(k) ? "保存并再记一笔" : "输入" + k);
                 kb.setOnClickListener(v -> {
                     if (isSave) { saveEntry(st, false); return; }
@@ -2198,7 +2231,7 @@ public class MainActivity extends Activity {
                     }
                     st.expr = EntryPageLogic.appendAmountKey(st.expr, key);
                     amtTv.setText(EntryPageLogic.displayAmount(st.expr));
-                    amtTv.setTextSize(st.expr.length() > 12 ? 22 : 30);
+                    amtTv.setTextSize(st.expr.length() > 12 ? 20 : 28);
                     haptic(v, HapticFeedbackConstants.CLOCK_TICK);
                 });
                 LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(0, dp(DesignTokens.KEY_HEIGHT_DP), 1);
@@ -2227,7 +2260,7 @@ public class MainActivity extends Activity {
         wrap.addView(triRow);
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
-        hs.setBackground(rounded(EP_BG, 0, 12));
+        hs.setBackground(rounded(EP_BG, 0, DesignTokens.RADIUS_CONTROL_DP));
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(6), dp(4), dp(6), dp(4));
@@ -2239,7 +2272,7 @@ public class MainActivity extends Activity {
             IconView iv = new IconView(this, iconTypeForKey(sub.icon),
                     sel ? EP_BLUE : EP_ICON_GRAY);
             cell.addView(iv, new LinearLayout.LayoutParams(dp(22), dp(22)));
-            TextView nm = epText(subLabel(st.income, sub), 12,
+            TextView nm = epText(subLabel(st.income, sub), 13,
                     sel ? EP_BLUE : EP_GRAY, sel);
             nm.setSingleLine(true);
             nm.setEllipsize(TextUtils.TruncateAt.END);
@@ -2248,7 +2281,7 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             cell.setClickable(true); cell.setFocusable(true);
             cell.setContentDescription("子类" + sub.name);
-            cell.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            cell.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             cell.setOnClickListener(v -> {
                 st.gridScrollY = gridScroll.getScrollY();
                 st.category = sub.stored;
@@ -2276,10 +2309,11 @@ public class MainActivity extends Activity {
         Button b = baseButton(label);
         b.setTextSize(13);
         b.setTextColor(active ? EP_BLUE : Color.WHITE);
-        if (active) b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setBackground(rippleBg(EP_KEY, 0, 18));
+        if (active) b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setBackground(rippleBg(active ? EP_SEL_BG : Color.TRANSPARENT,
+                active ? 0 : DesignTokens.NIGHT.border, DesignTokens.RADIUS_CONTROL_DP));
         b.setPadding(dp(14), 0, dp(14), 0);
-        b.setMinHeight(dp(44));
+        b.setMinHeight(dp(32));
         return b;
     }
 
@@ -2289,8 +2323,8 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(12), dp(2), dp(12), dp(2));
-        row.setMinimumHeight(dp(48));
+        row.setPadding(dp(12), dp(8), dp(12), dp(8));
+        row.setMinimumHeight(dp(48)); // 32 visual + 16 = 48 touch
         List<String> tools = EntryPageLogic.visibleTools(kbSettingsMap());
         // pending fill needs the counterparty field even if hidden in settings
         if (st.wasPending && !tools.contains("kb_title")) tools.add("kb_title");
@@ -2421,14 +2455,14 @@ public class MainActivity extends Activity {
             }
             if (cap != null) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
+                        ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
                 lp.rightMargin = dp(8);
                 row.addView(cap, lp);
             }
         }
         // gear: keyboard settings (always reachable)
         FrameLayout gear = new FrameLayout(this);
-        gear.setBackground(rippleBg(EP_KEY, 0, 18));
+        gear.setBackground(rippleBg(Color.TRANSPARENT, DesignTokens.NIGHT.border, DesignTokens.RADIUS_CONTROL_DP));
         IconView gearIcon = new IconView(this, IconView.SETTINGS, EP_ICON_GRAY);
         FrameLayout.LayoutParams giLp = new FrameLayout.LayoutParams(dp(20), dp(20));
         giLp.gravity = Gravity.CENTER;
@@ -2436,7 +2470,7 @@ public class MainActivity extends Activity {
         gear.setClickable(true); gear.setFocusable(true);
         gear.setContentDescription("记账键盘设置");
         gear.setOnClickListener(v -> renderKeyboardSettings(st));
-        row.addView(gear, new LinearLayout.LayoutParams(dp(48), dp(36)));
+        row.addView(gear, new LinearLayout.LayoutParams(dp(48), dp(32)));
         hs.addView(row);
         return hs;
     }
@@ -2448,7 +2482,7 @@ public class MainActivity extends Activity {
         final long[] picked = {st.ts};
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(rounded(EP_CARD, 0, 16));
+        box.setBackground(rounded(EP_CARD, 0, DesignTokens.RADIUS_DIALOG_DP));
         box.setPadding(dp(16), dp(12), dp(16), dp(12));
         final AlertDialog dialog = new AlertDialog.Builder(this).setView(box).create();
         final Runnable[] rebuild = new Runnable[1];
@@ -2459,7 +2493,7 @@ public class MainActivity extends Activity {
             head.setGravity(Gravity.CENTER_VERTICAL);
             Button prev = baseButton("‹");
             prev.setTextColor(Color.WHITE); prev.setTextSize(20);
-            prev.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            prev.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             prev.setOnClickListener(v -> { shown.add(Calendar.MONTH, -1); rebuild[0].run(); });
             head.addView(prev, new LinearLayout.LayoutParams(dp(48), dp(48)));
             TextView title = epText(shown.get(Calendar.YEAR) + "年"
@@ -2469,7 +2503,7 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             Button next = baseButton("›");
             next.setTextColor(Color.WHITE); next.setTextSize(20);
-            next.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            next.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             next.setOnClickListener(v -> { shown.add(Calendar.MONTH, 1); rebuild[0].run(); });
             head.addView(next, new LinearLayout.LayoutParams(dp(48), dp(48)));
             box.addView(head);
@@ -2505,7 +2539,7 @@ public class MainActivity extends Activity {
                                 isToday || isPicked ? Color.WHITE : Color.WHITE, isToday);
                         tv.setGravity(Gravity.CENTER);
                         if (isToday) tv.setBackground(oval(EP_BLUE));
-                        else if (isPicked) tv.setBackground(rounded(EP_SEL_BG, EP_BLUE, 20));
+                        else if (isPicked) tv.setBackground(rounded(EP_SEL_BG, EP_BLUE, DesignTokens.RADIUS_PILL_DP));
                         FrameLayout.LayoutParams tvLp = new FrameLayout.LayoutParams(dp(40), dp(40));
                         tvLp.gravity = Gravity.CENTER;
                         cell.addView(tv, tvLp);
@@ -2545,14 +2579,14 @@ public class MainActivity extends Activity {
             foot.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
             Button cancel = baseButton("取消");
             cancel.setTextColor(EP_GRAY);
-            cancel.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            cancel.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             cancel.setOnClickListener(v -> dialog.dismiss());
             foot.addView(cancel, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
             Button ok = baseButton("确定");
             ok.setTextColor(EP_BLUE);
-            ok.setTypeface(Typeface.DEFAULT_BOLD);
-            ok.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            ok.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            ok.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             ok.setOnClickListener(v -> {
                 st.ts = picked[0];
                 dialog.dismiss();
@@ -2579,7 +2613,7 @@ public class MainActivity extends Activity {
         final long[] picked = {initialTs > 0 ? initialTs : System.currentTimeMillis()};
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(rounded(C_CARD, 0, 16));
+        box.setBackground(rounded(C_CARD, 0, DesignTokens.RADIUS_DIALOG_DP));
         box.setPadding(dp(16), dp(12), dp(16), dp(12));
         final AlertDialog dialog = new AlertDialog.Builder(this).setView(box).create();
         final Runnable[] rebuild = new Runnable[1];
@@ -2594,7 +2628,7 @@ public class MainActivity extends Activity {
             Button prev = baseButton("‹");
             prev.setTextColor(C_INK); prev.setTextSize(20);
             prev.setContentDescription("上个月");
-            prev.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            prev.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             prev.setOnClickListener(v -> { shown.add(Calendar.MONTH, -1); rebuild[0].run(); });
             head.addView(prev, new LinearLayout.LayoutParams(dp(48), dp(48)));
             TextView mt = text(shown.get(Calendar.YEAR) + "年"
@@ -2605,7 +2639,7 @@ public class MainActivity extends Activity {
             Button next = baseButton("›");
             next.setTextColor(C_INK); next.setTextSize(20);
             next.setContentDescription("下个月");
-            next.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            next.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             next.setOnClickListener(v -> { shown.add(Calendar.MONTH, 1); rebuild[0].run(); });
             head.addView(next, new LinearLayout.LayoutParams(dp(48), dp(48)));
             box.addView(head);
@@ -2640,7 +2674,7 @@ public class MainActivity extends Activity {
                         TextView tv = text(String.valueOf(day), 15, C_INK, isToday);
                         tv.setGravity(Gravity.CENTER);
                         if (isToday) tv.setBackground(oval(C_PRIMARY_TEXT));
-                        else if (isPicked) tv.setBackground(rounded(C_TRACK, C_PRIMARY_TEXT, 20));
+                        else if (isPicked) tv.setBackground(rounded(C_TRACK, C_PRIMARY_TEXT, DesignTokens.RADIUS_PILL_DP));
                         FrameLayout.LayoutParams tvLp = new FrameLayout.LayoutParams(dp(40), dp(40));
                         tvLp.gravity = Gravity.CENTER;
                         cell.addView(tv, tvLp);
@@ -2671,14 +2705,14 @@ public class MainActivity extends Activity {
             foot.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
             Button cancel = baseButton("取消");
             cancel.setTextColor(C_MUTED);
-            cancel.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            cancel.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             cancel.setOnClickListener(v -> dialog.dismiss());
             foot.addView(cancel, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
             Button ok = baseButton("确定");
             ok.setTextColor(C_PRIMARY_TEXT);
-            ok.setTypeface(Typeface.DEFAULT_BOLD);
-            ok.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            ok.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            ok.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             ok.setOnClickListener(v -> { dialog.dismiss(); onPick.accept(picked[0]); });
             foot.addView(ok, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
@@ -2698,8 +2732,8 @@ public class MainActivity extends Activity {
         final boolean[] noBudget = {(st.flags & EntryPageLogic.FLAG_NO_BUDGET) != 0};
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(rounded(EP_CARD, 0, 16));
-        box.setPadding(dp(18), dp(14), dp(18), dp(12));
+        box.setBackground(rounded(EP_CARD, 0, DesignTokens.RADIUS_DIALOG_DP));
+        box.setPadding(dp(16), dp(14), dp(16), dp(12));
         final AlertDialog dialog = new AlertDialog.Builder(this).setView(box).create();
         final Runnable[] rebuild = new Runnable[1];
         rebuild[0] = () -> {
@@ -2725,14 +2759,14 @@ public class MainActivity extends Activity {
             foot.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             Button cancel = baseButton("取消");
             cancel.setTextColor(EP_GRAY);
-            cancel.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            cancel.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             cancel.setOnClickListener(v -> dialog.dismiss());
             foot.addView(cancel, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
             Button ok = baseButton("确定");
             ok.setTextColor(EP_BLUE);
-            ok.setTypeface(Typeface.DEFAULT_BOLD);
-            ok.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+            ok.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            ok.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             ok.setOnClickListener(v -> {
                 int f = 0;
                 if (master[0]) f |= EntryPageLogic.FLAG_MARKED;
@@ -2767,10 +2801,10 @@ public class MainActivity extends Activity {
         sw.setGravity(on ? Gravity.END | Gravity.CENTER_VERTICAL
                 : Gravity.START | Gravity.CENTER_VERTICAL);
         sw.setPadding(dp(6), 0, dp(6), 0);
-        sw.setBackground(rippleBg(on ? EP_BLUE : EP_KEY, 0, 16));
+        sw.setBackground(rippleBg(on ? EP_BLUE : EP_KEY, 0, DesignTokens.RADIUS_DIALOG_DP));
         sw.setContentDescription(label + (on ? "开" : "关"));
         sw.setOnClickListener(v -> onToggle.accept(!on));
-        row.addView(sw, new LinearLayout.LayoutParams(dp(56), dp(36)));
+        row.addView(sw, new LinearLayout.LayoutParams(dp(DesignTokens.SWITCH_W_DP), dp(DesignTokens.SWITCH_H_DP)));
         return row;
     }
 
@@ -2783,7 +2817,7 @@ public class MainActivity extends Activity {
         TextView boxTv = epText(checked ? "✓" : "", 15, Color.WHITE, true);
         boxTv.setGravity(Gravity.CENTER);
         boxTv.setBackground(rounded(checked ? EP_BLUE : Color.TRANSPARENT,
-                checked ? 0 : EP_GRAY, 6));
+                checked ? 0 : EP_GRAY, DesignTokens.RADIUS_CONTROL_DP));
         LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(dp(26), dp(26));
         boxLp.rightMargin = dp(12);
         row.addView(boxTv, boxLp);
@@ -2797,15 +2831,15 @@ public class MainActivity extends Activity {
 
     private void saveEntry(final EntryState st, boolean again) {
         double amtVal = EntryPageLogic.evaluateAmount(st.expr);
-        if (Double.isNaN(amtVal)) { toast("请填金额"); return; }
+        if (Double.isNaN(amtVal)) { haptic(st.root, HapticFeedbackConstants.REJECT); toast("请填金额"); return; }
         long cents = Math.round(amtVal * 100);
         if (st.discountCents > 0) cents = EntryPageLogic.applyDiscount(cents, st.discountCents);
-        if (cents <= 0) { toast("金额要大于 0"); return; }
+        if (cents <= 0) { haptic(st.root, HapticFeedbackConstants.REJECT); toast("金额要大于 0"); return; }
         String note = st.note == null ? "" : st.note.trim();
         String title = st.title == null ? "" : st.title.trim();
         if (st.wasPending && UiLogic.isPending(title)) {
             if (!note.isEmpty()) { title = note; note = ""; }
-            else { toast("请在备注或收款方里填上对方名字"); return; }
+            else { haptic(st.root, HapticFeedbackConstants.REJECT); toast("请在备注或收款方里填上对方名字"); return; }
         }
         if (title.isEmpty() || (st.isNew && "手动记录".equals(title))) {
             title = !note.isEmpty() ? note
@@ -2902,11 +2936,7 @@ public class MainActivity extends Activity {
             showTab(0);
             scrollToHighlight();
         }
-        if (nextPending != null) {
-            final DbHelper.Tx np = nextPending;
-            new android.os.Handler(android.os.Looper.getMainLooper())
-                    .postDelayed(() -> showTxDialog(np), 400);
-        }
+        if (nextPending != null) showTxDialog(nextPending); // no artificial delay
     }
 
     /** Bottom detail card when tapping a flow row: 详情/复制/退款/修改/删除. */
@@ -2916,10 +2946,10 @@ public class MainActivity extends Activity {
         boolean income = DbHelper.DIR_IN.equals(t.direction);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(roundedTop(EP_CARD, 20));
+        box.setBackground(roundedTop(EP_CARD, DesignTokens.RADIUS_DIALOG_DP));
         box.setPadding(dp(20), dp(10), dp(20), dp(22));
         View handle = new View(this);
-        handle.setBackground(rounded(EP_GRAY, 0, 3));
+        handle.setBackground(rounded(EP_GRAY, 0, DesignTokens.RADIUS_PILL_DP));
         LinearLayout.LayoutParams handleLp = new LinearLayout.LayoutParams(dp(40), dp(5));
         handleLp.gravity = Gravity.CENTER_HORIZONTAL;
         handleLp.bottomMargin = dp(8);
@@ -3084,7 +3114,7 @@ public class MainActivity extends Activity {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(12), 0, dp(4), 0);
             row.setMinimumHeight(dp(56));
-            row.setBackground(rippleBg(EP_BG, 0, 10));
+            row.setBackground(rippleBg(EP_BG, 0, DesignTokens.RADIUS_CONTROL_DP));
             IconView iv = new IconView(this, iconTypeForKey(gr.icon), EP_ICON_GRAY);
             LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams(dp(24), dp(24));
             ivLp.rightMargin = dp(14);
@@ -3144,14 +3174,14 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         Button fab = new Button(this);
         fab.setText("+");
-        fab.setTextSize(24);
+        fab.setTextSize(20);
         fab.setTextColor(Color.WHITE);
-        fab.setTypeface(Typeface.DEFAULT_BOLD);
+        fab.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         fab.setAllCaps(false);
         fab.setStateListAnimator(null);
         fab.setMinWidth(0); fab.setMinHeight(0);
         fab.setPadding(0, 0, 0, 0);
-        fab.setBackground(rippleBg(EP_BLUE, 0, 28));
+        fab.setBackground(rippleBg(DesignTokens.NIGHT.primary, 0, DesignTokens.RADIUS_PILL_DP));
         fab.setElevation(dp(6));
         fab.setContentDescription("新增一级分类");
         fab.setOnClickListener(v -> {
@@ -3166,7 +3196,7 @@ public class MainActivity extends Activity {
         });
         FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(dp(56), dp(56));
         fabLp.gravity = Gravity.BOTTOM | Gravity.END;
-        fabLp.setMargins(0, 0, dp(18), dp(28));
+        fabLp.setMargins(0, 0, dp(16), dp(28));
         frame.addView(fab, fabLp);
         st.root.addView(frame, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -3367,24 +3397,24 @@ public class MainActivity extends Activity {
                 16, Color.WHITE, true);
         final Button save = baseButton("保存");
         save.setTextSize(15);
-        save.setTypeface(Typeface.DEFAULT_BOLD);
+        save.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         save.setPadding(0, 0, 0, 0);
         save.setMinWidth(0); save.setMinHeight(dp(48));
-        save.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+        save.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
         save.setContentDescription("保存分类");
         save.setOnClickListener(v -> saveNewCategory(st));
         col.addView(epTopBar(back, title, save, EntryPageLogic.ADD_TOP_SAVE_W_DP),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
         if (st.addParent != null) {
             TextView parent = epText("上级分类：" + st.addParent, 13, EP_GRAY, false);
-            parent.setPadding(dp(18), 0, dp(18), dp(4));
+            parent.setPadding(dp(16), 0, dp(16), dp(4));
             col.addView(parent);
         }
         // name row: icon circle + input
         LinearLayout nameRow = new LinearLayout(this);
         nameRow.setOrientation(LinearLayout.HORIZONTAL);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
-        nameRow.setPadding(dp(18), dp(8), dp(18), dp(8));
+        nameRow.setPadding(dp(16), dp(8), dp(16), dp(8));
         FrameLayout iconCircle = new FrameLayout(this);
         iconCircle.setBackground(oval(EP_SEL_BG));
         IconView selIcon = new IconView(this, iconTypeForKey(st.addIcon), EP_BLUE);
@@ -3398,9 +3428,9 @@ public class MainActivity extends Activity {
         etName.setHint(st.addBatch ? "输入多个名称，用逗号分隔" : "分类名称");
         etName.setHintTextColor(EP_GRAY);
         etName.setText(st.addName);
-        etName.setTextSize(16);
+        etName.setTextSize(15);
         etName.setTextColor(Color.WHITE);
-        etName.setBackground(rounded(EP_CARD, 0, 10));
+        etName.setBackground(rounded(EP_CARD, DesignTokens.NIGHT.border, DesignTokens.RADIUS_CONTROL_DP));
         etName.setPadding(dp(14), dp(10), dp(14), dp(10));
         etName.setSingleLine(true);
         etName.setMinHeight(dp(48));
@@ -3419,7 +3449,7 @@ public class MainActivity extends Activity {
             LinearLayout batchRow = new LinearLayout(this);
             batchRow.setOrientation(LinearLayout.HORIZONTAL);
             batchRow.setGravity(Gravity.CENTER_VERTICAL);
-            batchRow.setPadding(dp(18), 0, dp(18), 0);
+            batchRow.setPadding(dp(16), 0, dp(16), 0);
             batchRow.addView(epText("批量添加", 15, Color.WHITE, false),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             Button sw = baseButton(st.addBatch ? "●  " : "  ●");
@@ -3428,10 +3458,10 @@ public class MainActivity extends Activity {
             sw.setGravity(st.addBatch ? Gravity.END | Gravity.CENTER_VERTICAL
                     : Gravity.START | Gravity.CENTER_VERTICAL);
             sw.setPadding(dp(6), 0, dp(6), 0);
-            sw.setBackground(rippleBg(st.addBatch ? EP_BLUE : EP_KEY, 0, 16));
+            sw.setBackground(rippleBg(st.addBatch ? EP_BLUE : EP_KEY, 0, DesignTokens.RADIUS_DIALOG_DP));
             sw.setContentDescription("批量添加" + (st.addBatch ? "开" : "关"));
             sw.setOnClickListener(v -> { st.addBatch = !st.addBatch; renderAddCategory(st); });
-            batchRow.addView(sw, new LinearLayout.LayoutParams(dp(56), dp(36)));
+            batchRow.addView(sw, new LinearLayout.LayoutParams(dp(DesignTokens.SWITCH_W_DP), dp(DesignTokens.SWITCH_H_DP)));
             batchRow.setMinimumHeight(dp(48));
             col.addView(batchRow);
         }
@@ -3439,14 +3469,14 @@ public class MainActivity extends Activity {
         LinearLayout searchRow = new LinearLayout(this);
         searchRow.setOrientation(LinearLayout.HORIZONTAL);
         searchRow.setGravity(Gravity.CENTER_VERTICAL);
-        searchRow.setPadding(dp(18), dp(6), dp(18), dp(8));
+        searchRow.setPadding(dp(16), dp(6), dp(16), dp(8));
         final EditText etSearch = new EditText(this);
         etSearch.setHint("搜索图标，如 餐饮、宠物");
         etSearch.setHintTextColor(EP_GRAY);
         etSearch.setText(st.addIconQuery);
-        etSearch.setTextSize(14);
+        etSearch.setTextSize(15);
         etSearch.setTextColor(Color.WHITE);
-        etSearch.setBackground(rounded(EP_CARD, 0, 18));
+        etSearch.setBackground(rounded(EP_CARD, DesignTokens.NIGHT.border, DesignTokens.RADIUS_CONTROL_DP));
         etSearch.setPadding(dp(14), dp(8), dp(14), dp(8));
         etSearch.setSingleLine(true);
         etSearch.setMinHeight(dp(44));
@@ -3483,7 +3513,7 @@ public class MainActivity extends Activity {
         body.setOrientation(LinearLayout.HORIZONTAL);
         ScrollView leftScroll = new ScrollView(this);
         leftScroll.setVerticalScrollBarEnabled(false);
-        leftScroll.setBackgroundColor(EP_CARD);
+        leftScroll.setBackgroundColor(Color.TRANSPARENT);
         LinearLayout leftList = new LinearLayout(this);
         leftList.setOrientation(LinearLayout.VERTICAL);
         for (final String grp : EntryPageLogic.ICON_GROUPS) {
@@ -3548,7 +3578,7 @@ public class MainActivity extends Activity {
                 cell.addView(nm);
                 cell.setClickable(true); cell.setFocusable(true);
                 cell.setContentDescription("图标" + EntryPageLogic.iconLabel(key));
-                cell.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+                cell.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
                 cell.setOnClickListener(v -> { st.addIcon = key; renderAddCategory(st); });
                 row.addView(cell, new LinearLayout.LayoutParams(0, dp(68), 1));
             }
@@ -3563,10 +3593,10 @@ public class MainActivity extends Activity {
         LinearLayout saveBar = new LinearLayout(this);
         saveBar.setOrientation(LinearLayout.VERTICAL);
         saveBar.setBackgroundColor(EP_BG);
-        saveBar.setPadding(dp(18), dp(10), dp(18), dp(14));
+        saveBar.setPadding(dp(16), dp(10), dp(16), dp(14));
         final Button saveBtn = baseButton("保存");
-        saveBtn.setTextSize(16);
-        saveBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        saveBtn.setTextSize(15);
+        saveBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         saveBtn.setPadding(0, 0, 0, 0);
         saveBtn.setContentDescription("保存分类");
         saveBtn.setOnClickListener(v -> saveNewCategory(st));
@@ -3592,7 +3622,7 @@ public class MainActivity extends Activity {
             bottom.setEnabled(on);
             bottom.setText(on ? "保存" : "先填名称，再保存");
             bottom.setTextColor(on ? Color.WHITE : EP_GRAY);
-            bottom.setBackground(rippleBg(on ? EP_BLUE : EP_CARD, 0, 12));
+            bottom.setBackground(rippleBg(on ? EP_BLUE : EP_CARD, 0, DesignTokens.RADIUS_CONTROL_DP));
         }
     }
 
@@ -3656,13 +3686,13 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(14), dp(6), dp(14), dp(40));
+        box.setPadding(dp(16), dp(6), dp(16), dp(40));
         TextView previewLabel = epText("工具条预览", 13, EP_GRAY, true);
         previewLabel.setPadding(dp(4), dp(6), 0, dp(6));
         box.addView(previewLabel);
         LinearLayout preview = new LinearLayout(this);
         preview.setOrientation(LinearLayout.VERTICAL);
-        preview.setBackground(rounded(EP_CARD, 0, 14));
+        preview.setBackground(rounded(EP_CARD, 0, DesignTokens.RADIUS_DIALOG_DP));
         preview.setPadding(dp(6), dp(6), dp(6), dp(6));
         FrameLayout previewFrame = new FrameLayout(this);
         previewFrame.addView(buildEntryToolbar(st));
@@ -3685,7 +3715,7 @@ public class MainActivity extends Activity {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(16), dp(4), dp(14), dp(4));
             row.setMinimumHeight(dp(54));
-            row.setBackground(rounded(EP_CARD, 0, 14));
+            row.setBackgroundColor(Color.TRANSPARENT); // v37 paper row
             row.addView(epText(label, 15, Color.WHITE, false),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             Button sw = baseButton(on ? "●  " : "  ●");
@@ -3694,13 +3724,13 @@ public class MainActivity extends Activity {
             sw.setGravity(on ? Gravity.END | Gravity.CENTER_VERTICAL
                     : Gravity.START | Gravity.CENTER_VERTICAL);
             sw.setPadding(dp(6), 0, dp(6), 0);
-            sw.setBackground(rippleBg(on ? EP_BLUE : EP_KEY, 0, 16));
+            sw.setBackground(rippleBg(on ? EP_BLUE : EP_KEY, 0, DesignTokens.RADIUS_DIALOG_DP));
             sw.setContentDescription(label + (on ? "开" : "关"));
             sw.setOnClickListener(v -> {
                 setSetting(key, on ? "0" : "1");
                 renderKeyboardSettings(st);
             });
-            row.addView(sw, new LinearLayout.LayoutParams(dp(56), dp(36)));
+            row.addView(sw, new LinearLayout.LayoutParams(dp(DesignTokens.SWITCH_W_DP), dp(DesignTokens.SWITCH_H_DP)));
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             rowLp.bottomMargin = dp(8);
@@ -3721,15 +3751,15 @@ public class MainActivity extends Activity {
 
     private void styleTab(Button b, boolean selected) {
         b.setTextColor(selected ? C_PRIMARY_TEXT : C_MUTED);
-        b.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-        b.setTextSize(16);
+        b.setTypeface(selected ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT);
+        b.setTextSize(17);
         if (selected) {
             android.graphics.drawable.LayerDrawable layers =
                     new android.graphics.drawable.LayerDrawable(
                             new android.graphics.drawable.Drawable[]{
                                     rounded(Color.TRANSPARENT, 0, 0),
-                                    rounded(C_PRIMARY_TEXT, 0, 2)});
-            layers.setLayerInset(1, dp(18), dp(44), dp(18), 0);
+                                    rounded(C_PRIMARY_TEXT, 0, DesignTokens.RADIUS_PILL_DP)});
+            layers.setLayerInset(1, dp(16), dp(44), dp(16), 0);
             b.setBackground(layers);
         } else {
             b.setBackground(rippleBg(Color.TRANSPARENT, 0, 0));
@@ -3738,12 +3768,12 @@ public class MainActivity extends Activity {
     private void styleSeg(Button b, boolean selected, int color) {
         if (selected) {
             b.setTextColor(Color.WHITE);
-            b.setTypeface(Typeface.DEFAULT_BOLD);
-            b.setBackground(rippleBg(color, 0, 9));
+            b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            b.setBackground(rippleBg(color, 0, DesignTokens.RADIUS_CONTROL_DP));
         } else {
             b.setTextColor(C_MUTED);
             b.setTypeface(Typeface.DEFAULT);
-            b.setBackground(rippleBg(C_TRACK, 0, 9));
+            b.setBackground(rippleBg(Color.TRANSPARENT, C_BORDER, DesignTokens.RADIUS_CONTROL_DP));
         }
     }
 
@@ -3821,7 +3851,7 @@ public class MainActivity extends Activity {
         row.setMinimumHeight(dp(56));
         row.setClickable(true);
         row.setFocusable(true);
-        row.setBackground(rippleBg(selected ? C_PRIMARY_SOFT : C_CARD, 0, 10));
+        row.setBackground(rippleBg(selected ? C_PRIMARY_SOFT : Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
         row.addView(iconCircle(stored, 34));
         TextView name = text(label, 15, selected ? C_PRIMARY_TEXT : C_INK, selected);
         name.setPadding(dp(11), 0, 0, 0);
@@ -3874,7 +3904,7 @@ public class MainActivity extends Activity {
         sv.setBackgroundColor(C_BG);
         LinearLayout ll = new LinearLayout(this);
         ll.setOrientation(LinearLayout.VERTICAL);
-        ll.setPadding(dp(14), dp(8), dp(14), dp(DesignTokens.FAB_CLEARANCE_DP));
+        ll.setPadding(dp(16), dp(8), dp(16), dp(DesignTokens.FAB_CLEARANCE_DP));
         sv.addView(ll);
 
         // status card (v6): is auto-recording actually on?
@@ -4527,7 +4557,7 @@ public class MainActivity extends Activity {
             row.setMinimumHeight(dp(56));
             row.setPadding(dp(8), dp(6), dp(8), dp(6));
             if (r.needsCheck()) {
-                row.setBackground(rounded(C_DANGER_BG, C_WARN, 10));
+                row.setBackground(rounded(C_DANGER_BG, C_WARN, DesignTokens.RADIUS_CONTROL_DP));
             }
             LinearLayout texts = new LinearLayout(this);
             texts.setOrientation(LinearLayout.VERTICAL);
@@ -5034,11 +5064,11 @@ public class MainActivity extends Activity {
         // are always on the same screen.
         LinearLayout ll = new LinearLayout(this);
         ll.setOrientation(LinearLayout.VERTICAL);
-        ll.setPadding(dp(14), dp(8), dp(14), dp(8));
+        ll.setPadding(dp(16), dp(8), dp(16), dp(8));
 
         // --- compact action bar: title row + one button row ---
         LinearLayout opCard = card();
-        opCard.setPadding(dp(12), dp(10), dp(12), dp(10));
+        opCard.setPadding(0, dp(4), 0, dp(4));
         LinearLayout.LayoutParams opLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         opLp.bottomMargin = dp(8);
@@ -5053,7 +5083,7 @@ public class MainActivity extends Activity {
         help.setMinHeight(dp(DesignTokens.TOUCH_MIN_DP));
         help.setMinWidth(dp(DesignTokens.TOUCH_MIN_DP));
         help.setGravity(Gravity.CENTER);
-        help.setBackground(rippleBg(C_CARD, 0, 10));
+        help.setBackground(rippleBg(Color.TRANSPARENT, C_BORDER, DesignTokens.RADIUS_CONTROL_DP));
         help.setClickable(true);
         help.setFocusable(true);
         help.setContentDescription("学校饭卡说明");
@@ -5083,7 +5113,7 @@ public class MainActivity extends Activity {
         // --- WebView: all remaining height, login form always visible ---
         LinearLayout webCard = new LinearLayout(this);
         webCard.setOrientation(LinearLayout.VERTICAL);
-        webCard.setBackground(rounded(C_CARD, 0, 14));
+        webCard.setBackground(rounded(C_CARD, 0, DesignTokens.RADIUS_DIALOG_DP));
         webCard.setClipToOutline(true);
         webCard.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         LinearLayout.LayoutParams webLp = new LinearLayout.LayoutParams(
@@ -5141,7 +5171,7 @@ public class MainActivity extends Activity {
 
         // --- grab preview: collapsible strip, collapsed by default ---
         LinearLayout previewCard = card();
-        previewCard.setPadding(dp(12), dp(4), dp(12), dp(4));
+        previewCard.setPadding(0, dp(4), 0, dp(4));
         LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         prevLp.bottomMargin = dp(8);
@@ -5151,7 +5181,7 @@ public class MainActivity extends Activity {
         previewToggle.setPadding(dp(8), dp(2), dp(8), dp(2));
         previewToggle.setMinHeight(dp(DesignTokens.TOUCH_MIN_DP));
         previewToggle.setGravity(Gravity.CENTER_VERTICAL);
-        previewToggle.setBackground(rippleBg(C_CARD, 0, 10));
+        previewToggle.setBackground(rippleBg(Color.TRANSPARENT, C_BORDER, DesignTokens.RADIUS_CONTROL_DP));
         previewToggle.setClickable(true);
         previewToggle.setFocusable(true);
         previewToggle.setContentDescription("展开或折叠抓取预览");
@@ -5175,7 +5205,7 @@ public class MainActivity extends Activity {
         // --- auto re-login: compact bottom bar, always on screen ---
         LinearLayout autoCard = card();
         autoCard.setOrientation(LinearLayout.VERTICAL);
-        autoCard.setPadding(dp(12), dp(8), dp(12), dp(8));
+        autoCard.setPadding(0, dp(4), 0, dp(4));
         LinearLayout.LayoutParams autoLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         autoLp.bottomMargin = 0;
@@ -5216,7 +5246,7 @@ public class MainActivity extends Activity {
 
     /** Smaller single-line button for the compact card-page bars. */
     private Button compactButton(Button b) {
-        b.setTextSize(14);
+        b.setTextSize(13);
         b.setSingleLine(true);
         b.setEllipsize(TextUtils.TruncateAt.END);
         b.setPadding(dp(6), dp(6), dp(6), dp(6));
@@ -5987,6 +6017,8 @@ public class MainActivity extends Activity {
 
     // ================= v15 replica (钱迹类功能/UI, VIP 功能全部免费实现) =================
     private View overlayView;
+    private View drawerPanel; // v37 drawer close animation
+    private View drawerDim;
     private Runnable overlayBackHandler;
     private EntryState lastEntryState;
     private int homeMonthOffset = 0;
@@ -6100,7 +6132,24 @@ public class MainActivity extends Activity {
 
     private void closeOverlay() {
         overlayBackHandler = null;
-        if (overlayView != null) { pageHost.removeView(overlayView); overlayView = null; }
+        if (overlayView != null) {
+            final View closing = overlayView;
+            overlayView = null;
+            if (closing == drawerDim && drawerPanel != null && animationsEnabled()) {
+                // v37 drawer close: slide out, then detach. A new overlay
+                // added meanwhile stacks above the departing drawer.
+                final View panel = drawerPanel;
+                drawerDim = null; drawerPanel = null;
+                panel.animate().translationX(-panel.getWidth())
+                        .setDuration(DesignTokens.ENTRY_EXIT_MS)
+                        .withEndAction(() -> pageHost.removeView(closing)).start();
+                closing.animate().alpha(0f)
+                        .setDuration(DesignTokens.ENTRY_EXIT_MS).start();
+            } else {
+                if (closing == drawerDim) { drawerDim = null; drawerPanel = null; }
+                pageHost.removeView(closing);
+            }
+        }
         if (fabBtn != null) fabBtn.setVisibility(currentTab == 3 ? View.GONE : View.VISIBLE);
     }
     private void showOverlay(String title, View content) {
@@ -6219,10 +6268,12 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(plain ? 4 : 14), dp(6), dp(plain ? 4 : 12), dp(6));
+        // v37: every menu row is a plain paper row (plain param kept
+        // for call-site compatibility); hairline separates rows.
+        row.setPadding(0, dp(6), 0, dp(6));
         row.setMinimumHeight(dp(DesignTokens.DRAWER_ROW_DP));
-        row.setBackground(rippleBg(plain ? Color.TRANSPARENT : C_CARD, 0,
-                plain ? DesignTokens.SMALL_RADIUS_DP : DesignTokens.CARD_RADIUS_DP));
+        row.setBackground(rippleBg(Color.TRANSPARENT, 0,
+                DesignTokens.RADIUS_CONTROL_DP));
         row.setClickable(true); row.setFocusable(true);
         row.setContentDescription(title);
         FrameLayout circle = circleIcon(menuIconFor(title), menuColorFor(title));
@@ -6251,16 +6302,14 @@ public class MainActivity extends Activity {
             stLp.leftMargin = dp(8);
             row.addView(st, stLp);
         }
-        IconView chev = new IconView(this, IconView.CHEVRON, C_MUTED);
-        LinearLayout.LayoutParams chevLp = new LinearLayout.LayoutParams(dp(18), dp(18));
-        chevLp.leftMargin = dp(4);
-        row.addView(chev, chevLp);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(plain ? 2 : 8);
-        row.setLayoutParams(lp);
         row.setOnClickListener(v -> { haptic(v, HapticFeedbackConstants.CLOCK_TICK); click.run(); });
-        return row;
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.addView(row);
+        wrap.addView(insetDivider());
+        wrap.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return wrap;
     }
     private interface StrCallback { void on(String s); }
     private void promptText(String title, String hint, String initial, boolean numeric, StrCallback cb) {
@@ -6299,7 +6348,8 @@ public class MainActivity extends Activity {
         outer.setPadding(0, dp(4), 0, dp(8));
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setBackground(rounded(C_TRACK, 0, 10));
+        row.setBackground(rounded(Color.TRANSPARENT, C_BORDER,
+                DesignTokens.RADIUS_CONTROL_DP));
         row.setPadding(dp(3), dp(3), dp(3), dp(3));
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
@@ -6308,12 +6358,12 @@ public class MainActivity extends Activity {
             b.setMinHeight(dp(40));
             b.setPadding(dp(6), dp(2), dp(6), dp(2));
             if (i == selected) {
-                b.setTextColor(Color.WHITE);
-                b.setTypeface(Typeface.DEFAULT_BOLD);
-                b.setBackground(rippleBg(C_PRIMARY_TEXT, 0, 8));
+                b.setTextColor(C_ON_PRIMARY);
+                b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                b.setBackground(rippleBg(C_PRIMARY, 0, DesignTokens.RADIUS_CONTROL_DP));
             } else {
                 b.setTextColor(C_MUTED);
-                b.setBackground(rippleBg(Color.TRANSPARENT, 0, 8));
+                b.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     0, dp(42), 1);
@@ -6369,7 +6419,7 @@ public class MainActivity extends Activity {
             row.setBackground(rippleBg(t.id == highlightTxId
                     ? Color.argb(46, Color.red(C_PRIMARY_TEXT),
                             Color.green(C_PRIMARY_TEXT), Color.blue(C_PRIMARY_TEXT))
-                    : C_CARD, 0, 10));
+                    : Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             row.setClickable(true); row.setFocusable(true);
             boolean pending = UiLogic.isPending(t.title);
             String cat = t.category == null || t.category.isEmpty() ? "其他" : t.category;
@@ -6610,7 +6660,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout coverTexts = new LinearLayout(this);
         coverTexts.setOrientation(LinearLayout.VERTICAL);
-        coverTexts.setPadding(dp(18), 0, dp(18), dp(16));
+        coverTexts.setPadding(dp(16), 0, dp(16), dp(16));
         TextView bookLine = text(bookName(bookId), 12, Color.WHITE, false);
         bookLine.setShadowLayer(4, 0, 1, Color.argb(150, 0, 0, 0));
         bookLine.setSingleLine(true);
@@ -6647,7 +6697,7 @@ public class MainActivity extends Activity {
         TextView inBig = text(money(s[1]), DesignTokens.COVER_AMOUNT_SP, Color.WHITE, true);
         inBig.setShadowLayer(6, 0, 2, Color.argb(160, 0, 0, 0));
         inBig.setSingleLine(true);
-        inBig.setEllipsize(TextUtils.TruncateAt.END);
+        // cover amount never ellipsizes (v37)
         inBig.setIncludeFontPadding(false);
         coverTexts.addView(inBig);
         TextView sub = text("月支出 " + money(s[0]) + "    本月结余 " + money(s[1] - s[0]),
@@ -6687,12 +6737,14 @@ public class MainActivity extends Activity {
         if (!"hide".equals(budgetMode) && settingBool("home_budget_module", true)) {
             content.addView(buildBudgetCard(mc, budgetSpent(rows), bookId, s[1]));
         }
+        // v37 one-screen one-focus: cover amount leads, todo (actionable)
+        // above the chart, chart demoted/shorter, then the flow.
+        View todo = buildTodoCard(pendingList);
+        if (todo != null) content.addView(todo);
         String range = setting("home_recent_range", "7");
         if (!rows.isEmpty() && !"hide".equals(range) && settingBool("home_week_module", true)) {
             content.addView(buildRecentChart(range));
         }
-        View todo = buildTodoCard(pendingList);
-        if (todo != null) content.addView(todo);
 
         // flow grouped by day (this month)
         TextView flowTitle = sectionTitle(monthLabel + "流水");
@@ -6812,8 +6864,7 @@ public class MainActivity extends Activity {
             c.addView(labelRow);
             TextView big = text(money(spendable), DesignTokens.SUMMARY_AMOUNT_SP,
                     spendable < 0 ? C_EXPENSE : C_INK, true);
-            big.setSingleLine(true);
-            big.setEllipsize(TextUtils.TruncateAt.END);
+            big.setSingleLine(true); // amounts never ellipsize
             c.addView(big);
             if (base > 0) c.addView(bar((double) spentOut / base,
                     spendable < 0 ? C_EXPENSE : C_PRIMARY_TEXT));
@@ -6941,7 +6992,7 @@ public class MainActivity extends Activity {
         chart.setData(labels, values, colors, C_MUTED, C_BORDER);
         chart.setAnimationEnabled(settingBool("lab_chart_anim", true));
         c.addView(chart, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(120)));
         return c;
     }
 
@@ -6955,7 +7006,7 @@ public class MainActivity extends Activity {
         long usedDays = Math.max(1, (System.currentTimeMillis() - firstUse) / 86400000L + 1);
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.VERTICAL);
-        head.setPadding(dp(4), dp(18), dp(4), dp(14));
+        head.setPadding(dp(4), dp(16), dp(4), dp(14));
         LinearLayout headRow = new LinearLayout(this);
         headRow.setOrientation(LinearLayout.HORIZONTAL);
         headRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -6991,25 +7042,8 @@ public class MainActivity extends Activity {
         headRow.addView(editNick);
         head.addView(headRow);
         box.addView(head);
-        // v26: the three things new users hunt for, without scrolling
-        // past five groups to the system section.
-        LinearLayout quick = new LinearLayout(this);
-        quick.setOrientation(LinearLayout.HORIZONTAL);
-        String[] quickNames = {"搜索", "饭卡", "导入"};
-        Runnable[] quickActs = {this::showSearchPage,
-                () -> { closeOverlay(); showTab(3); },
-                () -> { closeOverlay(); showTab(2); }};
-        for (int i = 0; i < quickNames.length; i++) {
-            final int qi = i;
-            Button qb = chip(quickNames[i], false);
-            qb.setMinimumHeight(dp(48));
-            qb.setOnClickListener(v -> quickActs[qi].run());
-            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(
-                    0, dp(48), 1);
-            if (i > 0) qlp.leftMargin = dp(8);
-            quick.addView(qb, qlp);
-        }
-        box.addView(quick);
+        // v37: quick chips removed — 搜索/导入/饭卡 rows below are the
+        // single entry (no chip/row duplication).
         // v25 drawer IA: five groups; every row carries a quiet
         // right-hand status so the drawer reads like the home page.
         int pendingN = 0;
@@ -7109,7 +7143,7 @@ public class MainActivity extends Activity {
         dim.setOnClickListener(v -> closeOverlay());
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Color.BLACK);
+        panel.setBackgroundColor(C_BG); // v37 paper drawer
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -7125,12 +7159,13 @@ public class MainActivity extends Activity {
         panel.setOnClickListener(v -> { });
         dim.addView(panel, panelLp);
         overlayView = dim;
+        drawerDim = dim; drawerPanel = panel;
         pageHost.addView(dim, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (fabBtn != null) fabBtn.setVisibility(View.GONE);
         if (animationsEnabled()) {
             panel.setTranslationX(-panelW);
-            panel.animate().translationX(0f).setDuration(220).start();
+            panel.animate().translationX(0f).setDuration(DesignTokens.ENTRY_ENTER_MS).start();
         }
     }
     private void showFeedbackPage() {
@@ -7189,7 +7224,7 @@ public class MainActivity extends Activity {
         LinearLayout track = new LinearLayout(this);
         track.setOrientation(LinearLayout.HORIZONTAL);
         track.setGravity(Gravity.CENTER_VERTICAL);
-        track.setBackground(rounded(C_BG, 0, 24));
+        track.setBackground(rounded(C_BG, 0, DesignTokens.RADIUS_PILL_DP));
         track.setPadding(dp(4), dp(4), dp(4), dp(4));
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
@@ -7199,7 +7234,7 @@ public class MainActivity extends Activity {
             seg.setSingleLine(true);
             seg.setMinimumHeight(dp(40));
             seg.setPadding(dp(6), dp(9), dp(6), dp(9));
-            if (sel) seg.setBackground(rounded(C_TRACK, 0, 20));
+            if (sel) seg.setBackground(rounded(C_PRIMARY_SOFT, 0, DesignTokens.RADIUS_CONTROL_DP));
             seg.setClickable(true); seg.setFocusable(true);
             seg.setContentDescription("日历模式" + labels[i]);
             seg.setOnClickListener(v -> { calMode = idx; showCalendarPage(); });
@@ -7223,14 +7258,14 @@ public class MainActivity extends Activity {
     private Button calRoundButton(String label, int bg, int fg, String desc) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(24);
+        b.setTextSize(20);
         b.setTextColor(fg);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setAllCaps(false);
         b.setStateListAnimator(null);
         b.setMinWidth(0); b.setMinHeight(0);
         b.setPadding(0, 0, 0, 0);
-        b.setBackground(rippleBg(bg, 0, 32));
+        b.setBackground(rippleBg(bg, 0, DesignTokens.RADIUS_PILL_DP));
         b.setElevation(dp(6));
         b.setContentDescription(desc);
         return b;
@@ -7262,7 +7297,7 @@ public class MainActivity extends Activity {
         }
         // Calendar lives inside one card (reference layout, v34).
         LinearLayout calCard = card();
-        calCard.setPadding(dp(10), dp(8), dp(10), dp(12));
+        calCard.setPadding(0, dp(8), 0, dp(12));
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -7447,7 +7482,7 @@ public class MainActivity extends Activity {
         });
         FrameLayout.LayoutParams todayLp = new FrameLayout.LayoutParams(dp(64), dp(64));
         todayLp.gravity = Gravity.BOTTOM | Gravity.END;
-        todayLp.setMargins(0, 0, dp(18), dp(24));
+        todayLp.setMargins(0, 0, dp(16), dp(24));
         frame.addView(todayBtn, todayLp);
         showOverlay("日历", frame);
     }
@@ -7492,21 +7527,12 @@ public class MainActivity extends Activity {
     }
     // ---- v22 report helpers (reference-screenshot style) ----
     private LinearLayout reportCard() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(rounded(C_CARD, 0, DesignTokens.CARD_RADIUS_DP));
-        c.setPadding(dp(16), dp(16), dp(16), dp(16));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(12);
-        c.setLayoutParams(lp);
-        return c;
+        return section(); // v37 paper section, same as everywhere
     }
 
     private TextView reportTitle(String s) {
-        TextView t = text(s, 16, C_INK, true);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(0, 0, 0, dp(10));
+        TextView t = sectionTitle(s);
+        t.setGravity(Gravity.START);
         return t;
     }
 
@@ -7519,22 +7545,24 @@ public class MainActivity extends Activity {
         wrapper.setPadding(0, dp(4), 0, dp(4));
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setBackground(rounded(C_TRACK, 0, 18));
+        row.setBackground(rounded(Color.TRANSPARENT, C_BORDER,
+                DesignTokens.RADIUS_CONTROL_DP));
         row.setPadding(dp(3), dp(3), dp(3), dp(3));
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             Button b = baseButton(labels[i]);
-            b.setTextSize(14);
-            b.setMinHeight(dp(36));
+            b.setTextSize(13);
+            b.setMinHeight(dp(32)); // 32 visual, wrapper pads touch
             b.setPadding(dp(6), 0, dp(6), 0);
             if (i == selected) {
                 b.setTextColor(C_INK);
                 b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                 b.setBackground(rippleBg(darkMode
-                        ? DesignTokens.PILL_SELECTED_DARK : Color.WHITE, 0, 15));
+                        ? DesignTokens.PILL_SELECTED_DARK : C_PRIMARY_SOFT, 0,
+                        DesignTokens.RADIUS_CONTROL_DP));
             } else {
                 b.setTextColor(C_MUTED);
-                b.setBackground(rippleBg(Color.TRANSPARENT, 0, 15));
+                b.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
             }
             b.setLayoutParams(new LinearLayout.LayoutParams(dp(eachWidthDp), dp(36)));
             b.setOnClickListener(v -> cb.accept(idx));
@@ -7549,7 +7577,7 @@ public class MainActivity extends Activity {
         sv.setFillViewport(true);
         sv.setBackgroundColor(C_BG);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(12), dp(4), dp(12), dp(DesignTokens.FAB_CLEARANCE_DP));
+        box.setPadding(dp(16), dp(4), dp(16), dp(DesignTokens.FAB_CLEARANCE_DP));
         sv.addView(box);
         return sv;
     }
@@ -7558,7 +7586,7 @@ public class MainActivity extends Activity {
                                            double[] inc, String title) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(12), dp(8), dp(12), dp(24));
+        box.setPadding(dp(16), dp(8), dp(16), dp(24));
         box.addView(reportTitle(title));
         int type = "1".equals(setting("report_chart_type", "0"))
                 ? ReportLogic.TYPE_LINE : ReportLogic.TYPE_BAR;
@@ -7798,7 +7826,7 @@ public class MainActivity extends Activity {
                 labs[i] = entries.get(i).getKey();
             }
             Charts.DonutView donut = new Charts.DonutView(this);
-            donut.setData(vals, cols, labs, C_MUTED);
+            donut.setData(vals, cols, labs, C_INK); // v37 donut labels ink
             donut.setCenterText(null, reportCatIncome ? "收入比例" : "支出比例");
             donut.setRotationEnabled(settingBool("lab_donut_rotate", true));
             catCard.addView(donut, new LinearLayout.LayoutParams(
@@ -7821,7 +7849,7 @@ public class MainActivity extends Activity {
                 line.setPadding(0, dp(6), 0, 0);
                 line.setMinimumHeight(dp(48));
                 line.setClickable(true); line.setFocusable(true);
-                line.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+                line.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
                 final String rankKey = e.getKey();
                 line.setContentDescription(rankKey + "，点此看明细");
                 line.setOnClickListener(v -> {
@@ -7963,8 +7991,8 @@ public class MainActivity extends Activity {
         add.setTextSize(15);
         add.setTextColor(C_MUTED);
         GradientDrawable dash = new GradientDrawable();
-        dash.setColor(C_CARD);
-        dash.setCornerRadius(dp(DesignTokens.CARD_RADIUS_DP));
+        dash.setColor(Color.TRANSPARENT);
+        dash.setCornerRadius(dp(DesignTokens.RADIUS_CONTROL_DP));
         dash.setStroke(dp(1), C_MUTED, dp(6), dp(4));
         add.setBackground(new android.graphics.drawable.RippleDrawable(
                 ColorStateList.valueOf(Color.argb(60, 255, 255, 255)), dash, null));
@@ -9021,15 +9049,15 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(6), dp(16), dp(6));
+        row.setPadding(0, dp(6), 0, dp(6));
         row.setMinimumHeight(dp(DesignTokens.DRAWER_ROW_DP));
-        row.setBackground(rippleBg(C_CARD, 0, DesignTokens.CARD_RADIUS_DP));
+        row.setBackground(rippleBg(Color.TRANSPARENT, 0, DesignTokens.RADIUS_CONTROL_DP));
         row.addView(text(title, 15, C_INK, false),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         final boolean[] on = {settingBool(key, def)};
         final Button b = baseButton("");
-        b.setMinHeight(dp(48));
-        b.setMinWidth(dp(56));
+        b.setMinHeight(dp(DesignTokens.SWITCH_H_DP));
+        b.setMinWidth(dp(DesignTokens.SWITCH_W_DP));
         b.setPadding(0, 0, 0, 0);
         final Runnable style = () -> {
             b.setText(on[0] ? "●  " : "  ●");
@@ -9037,11 +9065,11 @@ public class MainActivity extends Activity {
             b.setTextColor(Color.WHITE);
             b.setGravity(on[0] ? Gravity.END | Gravity.CENTER_VERTICAL
                     : Gravity.START | Gravity.CENTER_VERTICAL);
-            b.setBackground(rippleBg(on[0] ? C_PRIMARY_TEXT : C_TRACK, 0, 16));
+            b.setBackground(rippleBg(on[0] ? C_PRIMARY : C_TRACK, 0, DesignTokens.RADIUS_DIALOG_DP));
             b.setContentDescription(title + (on[0] ? "开" : "关"));
         };
         style.run();
-        b.setOnClickListener(v -> {
+        View.OnClickListener toggleClick = v -> {
             on[0] = !on[0];
             setSetting(key, on[0] ? "1" : "0");
             if ("theme_auto_night".equals(key)) {
@@ -9049,13 +9077,19 @@ public class MainActivity extends Activity {
                         .putBoolean("theme_auto_night_pref", on[0]).apply();
             }
             style.run();
-        });
-        row.addView(b, new LinearLayout.LayoutParams(dp(56), dp(48)));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(8);
-        row.setLayoutParams(lp);
-        return row;
+        };
+        b.setOnClickListener(toggleClick);
+        row.setClickable(true); row.setFocusable(true);
+        row.setOnClickListener(toggleClick); // whole row = touch target
+        row.addView(b, new LinearLayout.LayoutParams(
+                dp(DesignTokens.SWITCH_W_DP), dp(DesignTokens.SWITCH_H_DP)));
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.addView(row);
+        wrap.addView(divider());
+        wrap.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return wrap;
     }
 // ================= v24: subscriptions / AA / credit / insights =================
 
@@ -10046,13 +10080,13 @@ private View buildNetWorthCard() {
     long total = assets + debt;
     LinearLayout stack = new LinearLayout(this);
     stack.setOrientation(LinearLayout.HORIZONTAL);
-    stack.setBackground(rounded(C_TRACK, 0, 4));
+    stack.setBackground(rounded(C_TRACK, 0, DesignTokens.RADIUS_PILL_DP));
     View assetPart = new View(this);
-    assetPart.setBackground(rounded(C_INCOME, 0, 4));
+    assetPart.setBackground(rounded(C_INCOME, 0, DesignTokens.RADIUS_PILL_DP));
     stack.addView(assetPart, new LinearLayout.LayoutParams(0, dp(8),
             (float) Math.max(total > 0 ? (double) assets / total : 1, 0.001)));
     View debtPart = new View(this);
-    debtPart.setBackground(rounded(C_EXPENSE, 0, 4));
+    debtPart.setBackground(rounded(C_EXPENSE, 0, DesignTokens.RADIUS_PILL_DP));
     stack.addView(debtPart, new LinearLayout.LayoutParams(0, dp(8),
             (float) Math.max(total > 0 ? (double) debt / total : 0, 0.001)));
     c.addView(stack, new LinearLayout.LayoutParams(
@@ -10461,7 +10495,7 @@ return c;
         logoLp.bottomMargin = dp(8);
         logo.setLayoutParams(logoLp);
         box.addView(logo);
-        box.addView(text("聚合账单 v36\n微信 · 支付宝 · 饭卡自动记账 + 完整记账功能\n标志「三弧抱账」：绿（微信）蓝（支付宝）橙（饭卡）三弧环抱一本账，Kumu 选定，先信达、后雅。\n数据只存本机，不上传。全部功能免费，无 VIP 付费墙。",
+        box.addView(text("聚合账单 v37\n微信 · 支付宝 · 饭卡自动记账 + 完整记账功能\n标志「三弧抱账」：绿（微信）蓝（支付宝）橙（饭卡）三弧环抱一本账，Kumu 选定，先信达、后雅。\n数据只存本机，不上传。全部功能免费，无 VIP 付费墙。",
                 14, C_MUTED, false));
         box.addView(menuRow("第三方许可", "离线 OCR 组件与许可证（MIT / Apache-2.0）",
                 this::showLicensesPage));

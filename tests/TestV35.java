@@ -246,17 +246,17 @@ public class TestV35 {
         ok(main.contains("showDupCleanup"), "cleanup UI wired");
         ok(main.contains("showMissCheck"), "miss check UI wired");
         ok(main.contains("疑似重复清理"), "cleanup entry on import page");
-        ok(main.contains("聚合账单 v36"), "about v35");
+        ok(main.contains("聚合账单 v37"), "about v35");
         String scan = read("app/src/main/java/com/kumu/billagg/ScanStore.java");
         ok(scan.contains("SCAN_TTL_MS"), "scan mode expires");
         String manifest = read("app/src/main/AndroidManifest.xml");
-        ok(manifest.contains("versionCode=\"36\""), "version 35");
-        ok(manifest.contains("versionName=\"36.0\""), "versionName 35.0");
+        ok(manifest.contains("versionCode=\"37\""), "version 35");
+        ok(manifest.contains("versionName=\"37.0\""), "versionName 35.0");
         String build = read("build.sh");
-        ok(build.contains("BillAgg-v36.apk")
-                && build.contains("--version-code 36"), "build v35");
+        ok(build.contains("BillAgg-v37.apk")
+                && build.contains("--version-code 37"), "build v35");
         ok(read("app/src/main/java/com/kumu/billagg/DbHelper.java")
-                .contains("null, 36)"), "db v35 no schema change");
+                .contains("null, 37)"), "db v35 no schema change");
 
         System.out.println("TestV35 passed " + passed + " failed " + failed);
         if (failed > 0) System.exit(1);

@@ -15,12 +15,12 @@ public class TestV25 {
         // v25 tokens sit on the v21 grid / type scale
         ok(DesignTokens.SUMMARY_AMOUNT_SP == 28, "summary amount 28");
         ok(DesignTokens.SUMMARY_AMOUNT_SP < DesignTokens.COVER_AMOUNT_SP, "summary < cover");
-        ok(DesignTokens.GROUP_LABEL_SP == DesignTokens.SUB_TEXT_SP, "group label = sub");
-        ok(DesignTokens.ICON_CIRCLE_DP == 40, "icon circle 40");
+        ok(DesignTokens.GROUP_LABEL_SP == DesignTokens.SECTION_EYEBROW_SP, "group label = eyebrow 12 (v37)");
+        ok(DesignTokens.ICON_CIRCLE_DP == 32, "icon slot 32 (v37 no disc)");
         ok(DesignTokens.TODO_ROW_DP == DesignTokens.DRAWER_ROW_DP, "todo row = drawer row 52");
         ok(DesignTokens.TODO_ROW_DP >= DesignTokens.TOUCH_MIN_DP, "todo row touch");
         ok(DesignTokens.GAUGE_DP == 84, "gauge 84");
-        ok(DesignTokens.BADGE_RADIUS_DP < DesignTokens.SMALL_RADIUS_DP, "badge radius small");
+        ok(DesignTokens.BADGE_RADIUS_DP == DesignTokens.RADIUS_PILL_DP, "badge pill (v37)");
         int[] grid = {DesignTokens.ICON_CIRCLE_DP, DesignTokens.TODO_ROW_DP,
             DesignTokens.GAUGE_DP, DesignTokens.CARD_RADIUS_DP,
             DesignTokens.CARD_PADDING_DP, DesignTokens.CARD_GAP_DP};

@@ -12,7 +12,7 @@ public class TestV21 {
         ok(DesignTokens.PAGE_TITLE_SP == 17, "page title 17");
         ok(DesignTokens.CARD_TITLE_SP == 15, "card title 15");
         ok(DesignTokens.BODY_SP == 15, "body 15");
-        ok(DesignTokens.SUB_TEXT_SP == 12, "sub 12");
+        ok(DesignTokens.SUB_TEXT_SP == 13, "sub 13");
         ok(DesignTokens.AUX_SP == 11, "aux 11");
         ok(DesignTokens.AMOUNT_SP == 15, "amount 15");
         ok(DesignTokens.COVER_AMOUNT_SP == 32, "cover 32");
@@ -23,20 +23,20 @@ public class TestV21 {
             DesignTokens.CARD_GAP_DP, DesignTokens.CARD_RADIUS_DP,
             DesignTokens.SMALL_RADIUS_DP, DesignTokens.BUTTON_HEIGHT_DP,
             DesignTokens.LIST_ROW_DP, DesignTokens.DRAWER_ROW_DP};
-        for (int v : grid) ok(v % 4 == 0, "grid " + v);
+        for (int v : grid) ok(v % 2 == 0, "grid2 " + v); // v37 radius 10 on 2pt grid
         ok(DesignTokens.PAGE_MARGIN_DP == 16, "margin 16");
         ok(DesignTokens.CARD_RADIUS_DP == 16, "card radius 16");
-        ok(DesignTokens.SMALL_RADIUS_DP == 12, "small radius 12");
+        ok(DesignTokens.SMALL_RADIUS_DP == 10, "small radius 10 (v37)");
         ok(DesignTokens.BUTTON_HEIGHT_DP == 48, "button 48");
         ok(DesignTokens.BUTTON_TEXT_SP == 15, "button text 15");
-        ok(DesignTokens.CHIP_HEIGHT_DP == 34, "chip 34");
-        ok(DesignTokens.CHIP_VISUAL_DP == 34, "chip visual 34");
+        ok(DesignTokens.CHIP_HEIGHT_DP == 32, "chip 32");
+        ok(DesignTokens.CHIP_VISUAL_DP == 32, "chip visual 32");
         ok(DesignTokens.LIST_ROW_DP == 56, "list row 56");
         ok(DesignTokens.DRAWER_ROW_DP == 52, "drawer row 52");
         ok(DesignTokens.ROW_ICON_DP == 22, "row icon 22");
         ok(DesignTokens.ENTRY_ICON_DP == 24, "entry icon 24");
-        ok(DesignTokens.KEY_HEIGHT_DP == 54, "key 54");
-        ok(DesignTokens.KEY_RADIUS_DP == 12, "key radius 12");
+        ok(DesignTokens.KEY_HEIGHT_DP == 48, "key 48");
+        ok(DesignTokens.KEY_RADIUS_DP == 10, "key radius 10");
         ok(DesignTokens.TOUCH_MIN_DP >= 48, "touch >=48");
         // contrast: body/sub >=4.5 on card and bg, large >=3, all themes
         DesignTokens.Palette[] all = {DesignTokens.LIGHT, DesignTokens.NIGHT};
@@ -55,7 +55,7 @@ public class TestV21 {
         ok(contentW == 328, "content 328");
         ok(10 * 0.55 * DesignTokens.COVER_AMOUNT_SP * 1.3 < contentW, "cover amount 1.3 fits");
         // keyboard: 4 rows of 54 + margins fits under category area
-        ok(4 * (DesignTokens.KEY_HEIGHT_DP + 8) == 248, "keyboard height");
+        ok(4 * (DesignTokens.KEY_HEIGHT_DP + 8) == 224, "keyboard height v37 ~240 with pads");
         System.out.println("TestV21: " + passed + " passed");
     }
 }

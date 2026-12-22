@@ -52,9 +52,10 @@ public class IconView extends View {
         super.onDraw(cv);
         float w = getWidth(), h = getHeight();
         float cx = w / 2f, cy = h / 2f;
-        float s = Math.min(w, h) * 0.36f; // glyph half-size
+        float s = Math.min(w, h) * 0.40f; // v37 glyph half-size
         p.setColor(color);
-        p.setStrokeWidth(Math.max(1.4f, dp(1.7f)));
+        float minDp = Math.min(w, h) / getResources().getDisplayMetrics().density;
+        p.setStrokeWidth(dp(Math.max(1.4f, Math.min(1.95f, minDp * 0.075f)))); // v37 proportional stroke
         Path path = new Path();
         switch (type) {
             case MENU:
@@ -70,12 +71,12 @@ public class IconView extends View {
                 cv.drawLine(cx + s * 0.52f, cy - s * 1.05f, cx + s * 0.52f, cy - s * 0.58f, p);
                 if (type == TODAY) {
                     p.setStyle(Paint.Style.FILL);
-                    cv.drawCircle(cx, cy + s * 0.30f, dp(2.6f), p);
+                    cv.drawCircle(cx, cy + s * 0.30f, s * 0.24f, p);
                     p.setStyle(Paint.Style.STROKE);
                 } else {
                     for (int r = 0; r < 2; r++) for (int c = -1; c <= 1; c++) {
                         p.setStyle(Paint.Style.FILL);
-                        cv.drawCircle(cx + c * s * 0.48f, cy + s * (0.08f + r * 0.44f), dp(1.5f), p);
+                        cv.drawCircle(cx + c * s * 0.48f, cy + s * (0.08f + r * 0.44f), s * 0.17f, p);
                         p.setStyle(Paint.Style.STROKE);
                     }
                 }
@@ -135,7 +136,7 @@ public class IconView extends View {
                         dp(4), dp(4), p);
                 cv.drawLine(cx + s * 0.28f, cy + s * 0.05f, cx + s, cy + s * 0.05f, p);
                 p.setStyle(Paint.Style.FILL);
-                cv.drawCircle(cx + s * 0.62f, cy + s * 0.05f, dp(1.8f), p);
+                cv.drawCircle(cx + s * 0.62f, cy + s * 0.05f, s * 0.17f, p);
                 p.setStyle(Paint.Style.STROKE);
                 break;
             case PIGGY:
@@ -162,7 +163,7 @@ public class IconView extends View {
                 path.close();
                 cv.drawPath(path, p);
                 p.setStyle(Paint.Style.FILL);
-                cv.drawCircle(cx - s * 0.45f, cy - s * 0.35f, dp(2), p);
+                cv.drawCircle(cx - s * 0.45f, cy - s * 0.35f, s * 0.18f, p);
                 p.setStyle(Paint.Style.STROKE);
                 break;
             case SETTINGS:
@@ -199,7 +200,7 @@ public class IconView extends View {
             case LIST:
                 for (int i = -1; i <= 1; i++) {
                     p.setStyle(Paint.Style.FILL);
-                    cv.drawCircle(cx - s * 0.78f, cy + i * s * 0.62f, dp(1.8f), p);
+                    cv.drawCircle(cx - s * 0.78f, cy + i * s * 0.62f, s * 0.17f, p);
                     p.setStyle(Paint.Style.STROKE);
                     cv.drawLine(cx - s * 0.38f, cy + i * s * 0.62f, cx + s, cy + i * s * 0.62f, p);
                 }
@@ -238,7 +239,7 @@ public class IconView extends View {
             case IMAGE:
                 cv.drawRoundRect(new RectF(cx - s, cy - s * 0.8f, cx + s, cy + s * 0.8f), dp(3), dp(3), p);
                 p.setStyle(Paint.Style.FILL);
-                cv.drawCircle(cx - s * 0.42f, cy - s * 0.32f, dp(2.4f), p);
+                cv.drawCircle(cx - s * 0.42f, cy - s * 0.32f, s * 0.22f, p);
                 p.setStyle(Paint.Style.STROKE);
                 path.moveTo(cx - s, cy + s * 0.55f);
                 path.lineTo(cx - s * 0.25f, cy - s * 0.1f);
@@ -256,13 +257,13 @@ public class IconView extends View {
                 path.lineTo(cx, cy + s * 0.38f);
                 cv.drawPath(path, p);
                 p.setStyle(Paint.Style.FILL);
-                cv.drawCircle(cx, cy + s * 0.68f, dp(2.2f), p);
+                cv.drawCircle(cx, cy + s * 0.68f, s * 0.20f, p);
                 p.setStyle(Paint.Style.STROKE);
                 break;
             case MORE:
                 p.setStyle(Paint.Style.FILL);
                 for (int i = -1; i <= 1; i++)
-                    cv.drawCircle(cx + i * s * 0.62f, cy, dp(2.6f), p);
+                    cv.drawCircle(cx + i * s * 0.48f, cy, s * 0.24f, p);
                 p.setStyle(Paint.Style.STROKE);
                 break;
             case MEAL: // bowl + chopsticks silhouette-ish line
@@ -305,8 +306,8 @@ public class IconView extends View {
                 path.lineTo(cx + s * 0.68f, cy - s * 0.35f);
                 cv.drawPath(path, p);
                 p.setStyle(Paint.Style.FILL);
-                cv.drawCircle(cx - s * 0.55f, cy + s * 0.68f, dp(3.2f), p);
-                cv.drawCircle(cx + s * 0.55f, cy + s * 0.68f, dp(3.2f), p);
+                cv.drawCircle(cx - s * 0.55f, cy + s * 0.68f, s * 0.27f, p);
+                cv.drawCircle(cx + s * 0.55f, cy + s * 0.68f, s * 0.27f, p);
                 p.setStyle(Paint.Style.STROKE);
                 break;
             case TRAVEL:
@@ -373,8 +374,8 @@ public class IconView extends View {
                 cv.drawLine(cx - s * 0.62f, cy, cx - s * 0.22f, cy, p);
                 cv.drawLine(cx - s * 0.42f, cy - s * 0.2f, cx - s * 0.42f, cy + s * 0.2f, p);
                 p.setStyle(Paint.Style.FILL);
-                cv.drawCircle(cx + s * 0.38f, cy - s * 0.16f, dp(2.4f), p);
-                cv.drawCircle(cx + s * 0.66f, cy + s * 0.14f, dp(2.4f), p);
+                cv.drawCircle(cx + s * 0.38f, cy - s * 0.16f, s * 0.22f, p);
+                cv.drawCircle(cx + s * 0.66f, cy + s * 0.14f, s * 0.22f, p);
                 p.setStyle(Paint.Style.STROKE);
                 break;
             case GIFT:
@@ -408,7 +409,7 @@ public class IconView extends View {
                 cv.drawCircle(cx, cy, s * 0.85f, p);
                 p.setStyle(Paint.Style.FILL);
                 for (int i = -1; i <= 1; i++)
-                    cv.drawCircle(cx + i * s * 0.42f, cy, dp(2.4f), p);
+                    cv.drawCircle(cx + i * s * 0.48f, cy, s * 0.17f, p);
                 p.setStyle(Paint.Style.STROKE);
                 break;
             case UTILITY: // bolt
@@ -429,8 +430,8 @@ public class IconView extends View {
                 cv.drawLine(cx, cy - s * 0.72f, cx, cy - s, p);
                 p.setStyle(Paint.Style.FILL);
                 for (int i = -1; i <= 1; i++) {
-                    cv.drawCircle(cx + i * s * 0.55f, cy + s * 0.22f, dp(2.2f), p);
-                    cv.drawCircle(cx + i * s * 0.55f, cy + s * 0.68f, dp(2.2f), p);
+                    cv.drawCircle(cx + i * s * 0.55f, cy + s * 0.22f, s * 0.20f, p);
+                    cv.drawCircle(cx + i * s * 0.55f, cy + s * 0.68f, s * 0.20f, p);
                 }
                 p.setStyle(Paint.Style.STROKE);
                 break;
@@ -485,7 +486,7 @@ public class IconView extends View {
                             215, 110, false, p);
                 }
                 p.setStyle(Paint.Style.FILL);
-                cv.drawCircle(cx, cy + s * 0.62f, dp(2.6f), p);
+                cv.drawCircle(cx, cy + s * 0.62f, s * 0.24f, p);
                 p.setStyle(Paint.Style.STROKE);
                 break;
             case PARCEL:

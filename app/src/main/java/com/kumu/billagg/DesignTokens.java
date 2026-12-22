@@ -25,9 +25,9 @@ public final class DesignTokens {
     public static final int INPUT_MIN_DP = 48;
     public static final int SPACING_UNIT_DP = 8;    // 8dp grid
     public static final int PAGE_PADDING_DP = 16;
-    public static final int CARD_RADIUS_DP = 16;
-    public static final int BUTTON_RADIUS_DP = 12;
-    public static final int CHIP_RADIUS_DP = 24;
+    public static final int CARD_RADIUS_DP = 16;   // dialog/sheet only (v37)
+    public static final int BUTTON_RADIUS_DP = 10;
+    public static final int CHIP_RADIUS_DP = 10;
     // v16 layout rescue: fixed chrome sizes. The v15 screenshot blow-up
     // came from wrap-content buttons (default 88dp min width + padding +
     // large font) squeezing weighted titles into vertical text and
@@ -35,24 +35,24 @@ public final class DesignTokens {
     public static final int TOP_BAR_DP = 52;
     public static final int ICON_BUTTON_DP = 48;   // touch box
     public static final int ICON_VISUAL_DP = 22;   // glyph size inside
-    public static final int COVER_HEIGHT_DP = 260;
+    public static final int COVER_HEIGHT_DP = 220; // v37: one-screen one-focus
     public static final int MONTH_ARROW_DP = 40;   // visual; row pads to 48
-    public static final int CHIP_VISUAL_DP = 34;   // visual; row pads to 48
+    public static final int CHIP_VISUAL_DP = 32;   // visual; row pads to 48
     public static final int SEARCH_HEIGHT_DP = 48;
     public static final int FAB_DP = 56;
     public static final int FAB_CLEARANCE_DP = 96; // list bottom padding
     public static final int SCREEN_WIDTH_DP = 360; // audit width
     // v17 video-faithful visual tokens.
     public static final int PAGE_MARGIN_DP = 16;
-    public static final int CARD_GAP_DP = 12;
+    public static final int CARD_GAP_DP = 28;    // v37 section gap (paper whitespace)
     public static final int CARD_PADDING_DP = 16;
     public static final int LIST_ROW_DP = 56;
-    public static final int FAB_EDGE_DP = 18;
-    public static final int FAB_BOTTOM_DP = 28;
+    public static final int FAB_EDGE_DP = 16;
+    public static final int FAB_BOTTOM_DP = 24;
     public static final int DRAWER_WIDTH_PERCENT = 78;
     public static final int CARD_TITLE_SP = 15;
     public static final int ROW_TEXT_SP = 15;
-    public static final int SUB_TEXT_SP = 12;
+    public static final int SUB_TEXT_SP = 13;    // v37 type scale 11/13/15/17/20/28/32
     public static final int DATE_HEAD_SP = 13;
     public static final int COVER_AMOUNT_SP = 32;
     // v21 comfort tokens (DESIGN-RESEARCH-v21.md): one type scale,
@@ -62,49 +62,78 @@ public final class DesignTokens {
     public static final int AMOUNT_SP = 15;
     public static final int AUX_SP = 11;
     public static final int CHART_LABEL_SP = 11;
-    public static final int SMALL_RADIUS_DP = 12;
+    public static final int SMALL_RADIUS_DP = 10; // v37 control radius
     public static final int BUTTON_HEIGHT_DP = 48;
     public static final int BUTTON_TEXT_SP = 15;
-    public static final int CHIP_HEIGHT_DP = 34;
+    public static final int CHIP_HEIGHT_DP = 32;
     public static final int ROW_ICON_DP = 22;
     public static final int ENTRY_ICON_DP = 24;
-    public static final int KEY_HEIGHT_DP = 54;
-    public static final int KEY_RADIUS_DP = 12;
+    public static final int KEY_HEIGHT_DP = 48;
+    public static final int KEY_RADIUS_DP = 10;
     public static final int DRAWER_ROW_DP = 52;
     public static final float LINE_HEIGHT = 1.4f;
+    // v37 「账本纸面」: de-carded paper paradigm. Fill whitelist only:
+    // primary button / selected chip / input / dialog / danger banner /
+    // keypad / FAB. Everything else is transparent on the page, split
+    // by 28dp whitespace + hairlines. Radii collapse to 4 tiers.
+    public static final int RADIUS_NONE_DP = 0;
+    public static final int RADIUS_CONTROL_DP = 10;
+    public static final int RADIUS_DIALOG_DP = 16;
+    public static final int RADIUS_PILL_DP = 999;
+    public static final int SECTION_GAP_DP = 28;
+    public static final int SECTION_EYEBROW_SP = 12; // eyebrow exception to type scale
+    public static final float SECTION_LETTER_SPACING = 0.08f;
+    /** v37 type scale (sp): 7 tiers, weights 400/500 only. */
+    public static final int[] TYPE_SCALE_SP = {11, 13, 15, 17, 20, 28, 32};
+    public static final int SWITCH_W_DP = 52;
+    public static final int SWITCH_H_DP = 32;
+    public static final int CATEGORY_CELL_DP = 64;
+    public static final int CATEGORY_ICON_DP = 40;
+    public static final int ENTRY_ENTER_MS = 240;
+    public static final int ENTRY_EXIT_MS = 160;
+    /** Snap any legacy sp size onto the v37 7-tier scale. */
+    public static int snapTypeSp(int sp) {
+        if (sp <= 11) return 11;
+        if (sp <= 13) return 13;
+        if (sp <= 15) return 15;
+        if (sp <= 17) return 17;
+        if (sp <= 24) return 20;
+        if (sp <= 30) return 28;
+        return 32;
+    }
     // v25 organic-integration tokens: v24 features speak the same
     // visual language as the rest of the product (no new radii,
     // no new type sizes, no marketing names).
     public static final int SUMMARY_AMOUNT_SP = 28;   // summary-card big number
     public static final int GROUP_LABEL_SP = 12;      // drawer group label
-    public static final int ICON_CIRCLE_DP = 40;      // coloured circle icon
+    public static final int ICON_CIRCLE_DP = 32; // v37: no filled circle, smaller slot      // coloured circle icon
     public static final int TODO_ROW_DP = 52;         // home todo rows
     public static final int GAUGE_DP = 84;            // health-score ring
-    public static final int BADGE_RADIUS_DP = 9;      // status badge
+    public static final int BADGE_RADIUS_DP = 999; // pill      // status badge
     /** Drawer information architecture (v25): five groups, in order. */
     public static final String[] DRAWER_GROUPS = {
             "账本", "计划", "往来", "资产", "系统",
     };
     /** Short, plain feature names (no 管家-style marketing words). */
     // Chart semantics (v22 reference palette, named in v25).
-    public static final int CHART_EXPENSE = 0xFFFF5A5A;
-    public static final int CHART_INCOME = 0xFF2ECC71;
-    public static final int PILL_SELECTED_DARK = 0xFF3A3A3C;
-    public static final int HERO_NEGATIVE = 0xFFFFC9C0;
+    public static final int CHART_EXPENSE = 0xFFE79A8F; // = NIGHT expense
+    public static final int CHART_INCOME = 0xFF4CC38A;  // = NIGHT income
+    public static final int PILL_SELECTED_DARK = 0xFF21314E;
+    public static final int HERO_NEGATIVE = 0xFFE79A8F;
     public static final String[] FEATURE_NAMES = {
             "订阅", "AA分账", "信用卡",
     };
     // Entry-page (v19 reference) palette, named here in v25 so
     // MainActivity holds no hard-coded colours.
-    public static final int ENTRY_BG = 0xFF000000;
-    public static final int ENTRY_CARD = 0xFF1C1C1E;
-    public static final int ENTRY_KEY = 0xFF2C2C2E;
-    public static final int ENTRY_BLUE = 0xFF409CFF;
-    public static final int ENTRY_PINK = 0xFFFF4D6D;
-    public static final int ENTRY_GRAY = 0xFF98989F;
-    public static final int ENTRY_ICON_GRAY = 0xFFAEAEB2;
-    public static final int ENTRY_SEL_BG = 0xFF12365E;
-    public static final int ENTRY_DISABLED = 0xFF48484A;
+    public static final int ENTRY_BG = 0xFF101216;
+    public static final int ENTRY_CARD = 0xFF1E222B;
+    public static final int ENTRY_KEY = 0xFF272D38;
+    public static final int ENTRY_BLUE = 0xFF8FB3E8;
+    public static final int ENTRY_PINK = 0xFFE79A8F;
+    public static final int ENTRY_GRAY = 0xFFA9B0BC;
+    public static final int ENTRY_ICON_GRAY = 0xFF828B99;
+    public static final int ENTRY_SEL_BG = 0xFF21314E;
+    public static final int ENTRY_DISABLED = 0xFF646D7C;
     /** Fallback chart series colours (brand teal first). */
     public static final int[] SERIES_COLORS = {
             0xFF0F766E, 0xFFE8833A, 0xFF1466D6, 0xFF6D5BD0,
@@ -112,8 +141,8 @@ public final class DesignTokens {
     };
 
     // ---- motion (ms): short, purposeful; 0 when system animations off ----
-    public static final int PAGE_TRANSITION_MS = 180;
-    public static final int DIALOG_TRANSITION_MS = 200;
+    public static final int PAGE_TRANSITION_MS = 150; // v37 motion tier short
+    public static final int DIALOG_TRANSITION_MS = 300; // v37 motion tier long
 
     /** One complete palette. All colors are opaque ARGB ints. */
     public static final class Palette {
@@ -234,29 +263,29 @@ public final class DesignTokens {
             "深青暖白", "官方蓝", "简约白", "水浅葱", "黛雾紫", "浪漫粉", "夜间",
     };
 
-    /** 夜间: pure-black background, deep-gray cards, blue primary,
-     *  red expense / green income lightened for dark surfaces. */
+    /** 夜间 v37: M3 tone-6-ish blue-gray paper, not pure black; ink
+     *  tone-90-ish, red/green semantics kept but desaturated. */
     public static final Palette NIGHT = new Palette(
             true,
-            0xFF000000, // bg pure black
-            0xFF1C1C1E, // card deep gray
-            0xFFFFFFFF, // ink
-            0xFF98989F, // muted (v21: softer, 5.9:1 on card)
-            0xFF0A84FF, // primary blue fill
+            0xFF101216, // bg
+            0xFF1E222B, // card (dialog/input surface only in v37)
+            0xFFE4E7ED, // ink
+            0xFFA9B0BC, // muted
+            0xFF3568C4, // primary fill
             0xFFFFFFFF, // onPrimary
-            0xFF409CFF, // primaryText (v21: 6.0:1 on card)
-            0xFF1C2B3A, // primarySoft
-            0xFF2C2C2E, // hairline divider (cards are borderless)
-            0xFF30D158, // income green
-            0xFFFF6961, // expense red (v21: desaturated, 6.0:1)
-            0xFFFF9F0A, // warn
-            0xFF2C2C2E, // track
-            0xFF2C2C2E, // inputBg
-            0xFF3A1D1B, // dangerBg
-            0xFF7A3A34, // dangerBorder
-            0xFF0B2E5B, // hero
-            0xFFA9CCFF, // heroLabel
-            0xFFD6E8FF); // heroSub
+            0xFF8FB3E8, // primaryText
+            0xFF21314E, // primarySoft
+            0xFF343B47, // border / hairline
+            0xFF4CC38A, // income
+            0xFFE79A8F, // expense
+            0xFFDFB06A, // warn
+            0xFF2C333F, // track
+            0xFF242A34, // inputBg
+            0xFF35211F, // dangerBg
+            0xFF8A4A42, // dangerBorder
+            0xFF1D2F47, // hero
+            0xFFA9C4E8, // heroLabel
+            0xFFD3E0F2); // heroSub
 
     /** 官方蓝: clean official/payment blue on pale blue-gray. */
     public static final Palette BLUE = new Palette(

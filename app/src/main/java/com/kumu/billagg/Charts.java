@@ -184,6 +184,7 @@ public final class Charts {
 
         private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        { textPaint.setFontFeatureSettings("tnum"); } // v37 tabular figures
         private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path barPath = new Path();
 
@@ -353,8 +354,8 @@ public final class Charts {
 
             int n = values.length;
             float cellW = contentW / n;
-            float valueBasePx = sp(this, 10);
-            float labelBasePx = sp(this, 10);
+            float valueBasePx = sp(this, 11);
+            float labelBasePx = sp(this, 11);
             // Stagger bottom labels onto two rows when columns get narrow.
             boolean stagger = n > 4 && cellW < dp(this, 44);
 
@@ -434,7 +435,7 @@ public final class Charts {
 
                 // Value label: shrink, then ellipsize — never hard-clip.
                 textPaint.setColor(textColor);
-                textPaint.setTypeface(Typeface.DEFAULT_BOLD);
+                textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                 textPaint.setTextAlign(Paint.Align.CENTER);
                 String valueText = fitText(textPaint, formatValue(values[i]),
                         Math.max(cellW - dp(this, 2), dp(this, 28)),
@@ -495,7 +496,7 @@ public final class Charts {
             textPaint.setTypeface(Typeface.DEFAULT);
             textPaint.setTextAlign(Paint.Align.CENTER);
             String text = fitText(textPaint, "暂无数据", contentW,
-                    sp(this, 14), sp(this, 10));
+                    sp(this, 14), sp(this, 11));
             canvas.drawText(text, padL + contentW / 2f,
                     padT + contentH * 0.45f, textPaint);
         }
@@ -584,6 +585,7 @@ public final class Charts {
 
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        { textPaint.setFontFeatureSettings("tnum"); } // v37 tabular figures
         private final Path path = new Path();
         private float downX, downY;
         private boolean touchSelecting;
@@ -668,7 +670,7 @@ public final class Charts {
                 textPaint.setTypeface(Typeface.DEFAULT);
                 textPaint.setTextAlign(Paint.Align.RIGHT);
                 String t = fitText(textPaint, ReportLogic.tickLabel(ticks[i]),
-                        axisW - dp(this, 8), sp(this, 11), sp(this, 10));
+                        axisW - dp(this, 8), sp(this, 11), sp(this, 11));
                 canvas.drawText(t, plotL - dp(this, 7),
                         y + textPaint.getTextSize() * 0.35f, textPaint);
             }
@@ -825,7 +827,7 @@ public final class Charts {
             for (int i : ReportLogic.sparseXIndices(n)) {
                 float cx = plotL + cellW * (i + 0.5f);
                 String t = fitText(textPaint, labelAt(labels, i), dp(this, 64),
-                        sp(this, 11), sp(this, 10));
+                        sp(this, 11), sp(this, 11));
                 float tw = textPaint.measureText(t);
                 float x = Math.max(plotL + tw / 2f,
                         Math.min(cx, plotR - tw / 2f));
@@ -988,6 +990,7 @@ public final class Charts {
 
         private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        { textPaint.setFontFeatureSettings("tnum"); } // v37 tabular figures
         private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF arcRect = new RectF();
 
@@ -1146,7 +1149,7 @@ public final class Charts {
             boolean labelsVisible = showLabels && total > 0
                     && contentW >= dp(this, 220);
             float sideReserve = labelsVisible
-                    ? Math.min(dp(this, 52), contentW * 0.18f) : dp(this, 8);
+                    ? Math.min(dp(this, 80), contentW * 0.24f) : dp(this, 8); // v37 label reserve
             float topBottomReserve = labelsVisible ? dp(this, 18) : dp(this, 8);
 
             cx = padL + contentW / 2f;
@@ -1159,7 +1162,7 @@ public final class Charts {
             }
             if (outerR <= 0) return;
             float ringW = Math.max(dp(this, 14),
-                    Math.min(outerR * 0.38f, dp(this, 42)));
+                    Math.min(outerR * 0.38f, dp(this, 30))); // v37 thinner ring
             innerR = outerR - ringW;
             float midR = outerR - ringW / 2f;
 
@@ -1225,7 +1228,7 @@ public final class Charts {
         private void drawLabels(Canvas canvas, List<LabelItem> items,
                                 float padL, float padR, float padT, float padB) {
             float minGap = sp(this, 13) * 1.35f;
-            float topLimit = padT + sp(this, 12);
+            float topLimit = padT + sp(this, 13);
             float bottomLimit = getHeight() - padB - dp(this, 4);
             for (int side = -1; side <= 1; side += 2) {
                 List<LabelItem> sideItems = new ArrayList<>();
@@ -1258,7 +1261,7 @@ public final class Charts {
                 canvas.drawLine(it.elbowX, it.y,
                         textX + it.side * dp(this, 3), it.y, linePaint);
 
-                textPaint.setColor(color);
+                textPaint.setColor(textColor); // v37 labels in ink, leader keeps slice colour
                 textPaint.setTypeface(Typeface.DEFAULT);
                 textPaint.setTextAlign(it.side > 0
                         ? Paint.Align.LEFT : Paint.Align.RIGHT);
@@ -1266,7 +1269,7 @@ public final class Charts {
                         ? getWidth() - padR - textX
                         : textX - padL;
                 String text = fitText(textPaint, it.text,
-                        Math.max(avail, dp(this, 24)), sp(this, 12), sp(this, 11));
+                        Math.max(avail, dp(this, 24)), sp(this, 13), sp(this, 11));
                 canvas.drawText(text, textX,
                         it.y + textPaint.getTextSize() * 0.35f, textPaint);
             }
@@ -1282,21 +1285,21 @@ public final class Charts {
                 textPaint.setColor(withAlpha(textColor, 175));
                 textPaint.setTypeface(Typeface.DEFAULT);
                 String subText = fitText(textPaint, sub, maxWidth,
-                        sp(this, 12), sp(this, 11));
+                        sp(this, 13), sp(this, 11));
                 canvas.drawText(subText, cx, cy - sp(this, 14), textPaint);
                 textPaint.setColor(textColor);
-                textPaint.setTypeface(Typeface.DEFAULT_BOLD);
+                textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                 String mainText = fitText(textPaint, main, maxWidth,
-                        sp(this, 21), sp(this, 11));
+                        sp(this, 20), sp(this, 11));
                 canvas.drawText(mainText, cx,
                         cy + textPaint.getTextSize() * 0.75f, textPaint);
             } else {
                 String only = hasMain ? main : sub;
                 textPaint.setColor(textColor);
                 textPaint.setTypeface(hasMain
-                        ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                        ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT);
                 String text = fitText(textPaint, only, maxWidth,
-                        sp(this, hasMain ? 20 : 13), sp(this, 10));
+                        sp(this, hasMain ? 20 : 13), sp(this, 11));
                 canvas.drawText(text, cx,
                         cy + textPaint.getTextSize() * 0.35f, textPaint);
             }
@@ -1447,6 +1450,7 @@ public final class Charts {
         private int minMarkerColor = 0; // v25: 0 = no lowest-point dot
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        { textPaint.setFontFeatureSettings("tnum"); } // v37 tabular figures
         private final Path path = new Path();
 
         public LineChartView(Context context) {
@@ -1508,7 +1512,7 @@ public final class Charts {
                 textPaint.setColor(textColor);
                 textPaint.setTextAlign(Paint.Align.RIGHT);
                 String t = fitText(textPaint, formatCompact(val),
-                        plotL - dp(this, 10), sp(this, 11), sp(this, 10));
+                        plotL - dp(this, 10), sp(this, 11), sp(this, 11));
                 canvas.drawText(t, plotL - dp(this, 6),
                         y + textPaint.getTextSize() * 0.35f, textPaint);
             }
@@ -1580,6 +1584,7 @@ public final class Charts {
         private String label = "";
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        { textPaint.setFontFeatureSettings("tnum"); } // v37 tabular figures
 
         public GaugeView(Context context) {
             super(context);

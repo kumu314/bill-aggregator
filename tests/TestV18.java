@@ -77,7 +77,7 @@ public class TestV18 {
                 new double[]{10, 20, 5}, new String[]{"支出","支出","收入"});
         ok(sm.count == 3 && sm.totalExpense == 30 && sm.totalIncome == 5 && sm.balance == -25,
                 "search summary");
-        ok(DesignTokens.COVER_HEIGHT_DP == 260, "cover 260 v18");
+        ok(DesignTokens.COVER_HEIGHT_DP == 220, "cover 220 v37");
         System.out.println("TestV18: " + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);
     }

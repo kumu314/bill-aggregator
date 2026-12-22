@@ -73,7 +73,7 @@ public class TestV26 {
         };
         for (String w : wired) ok(main.contains(w), "wired: " + w);
         ok(!main.contains("聚合账单 v23"), "about version not stale");
-        ok(main.contains("聚合账单 v36"), "about v28");
+        ok(main.contains("聚合账单 v37"), "about v28");
 
         // layout budget: cover icons 4x48 + spacing fits 360dp;
         // onboarding row 52dp touch; undo bar above FAB (96dp margin)

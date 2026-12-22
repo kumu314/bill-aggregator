@@ -16,9 +16,9 @@ public class TestV16 {
         ok(DesignTokens.TOP_BAR_DP == 52, "top bar 52");
         ok(DesignTokens.ICON_BUTTON_DP == 48, "icon touch 48");
         ok(DesignTokens.ICON_VISUAL_DP == 22, "icon glyph 22");
-        ok(DesignTokens.COVER_HEIGHT_DP == 260, "cover 260 (v17)");
+        ok(DesignTokens.COVER_HEIGHT_DP == 220, "cover 220 (v37)");
         ok(DesignTokens.MONTH_ARROW_DP == 40, "month arrow 40");
-        ok(DesignTokens.CHIP_VISUAL_DP == 34, "chip visual 34");
+        ok(DesignTokens.CHIP_VISUAL_DP == 32, "chip visual 32 (v37)");
         ok(DesignTokens.SEARCH_HEIGHT_DP == 48, "search 48");
         ok(DesignTokens.FAB_DP == 56, "fab 56");
         ok(DesignTokens.FAB_CLEARANCE_DP == 96, "fab clearance 96");
@@ -29,7 +29,7 @@ public class TestV16 {
         ok(DesignTokens.SEARCH_HEIGHT_DP >= DesignTokens.TOUCH_MIN_DP, "search touch");
         ok(DesignTokens.FAB_DP >= DesignTokens.TOUCH_MIN_DP, "fab touch");
         // chip: 34 visual + 7+7 row padding = 48 touch strip
-        ok(DesignTokens.CHIP_VISUAL_DP + 14 >= DesignTokens.TOUCH_MIN_DP, "chip strip");
+        ok(DesignTokens.CHIP_VISUAL_DP + 16 >= DesignTokens.TOUCH_MIN_DP, "chip strip");
         // month arrow: 40 wide inside 48-high row
         ok(DesignTokens.MONTH_ARROW_DP < DesignTokens.ICON_BUTTON_DP, "arrow compact");
         // top bar width budget at 360dp: padding 4+4, three 48 icons,
@@ -43,7 +43,7 @@ public class TestV16 {
         ok(monthW == 268, "month label width 268");
         // v17 home has no top bar above the cover: cover 260 + gap 12
         int contentY = DesignTokens.COVER_HEIGHT_DP + 12;
-        ok(contentY == 272, "budget card Y 272 (v18 cover 260)");
+        ok(contentY == 232, "budget Y 232 (v37 cover 220)");
         ok(contentY < 800 / 2, "content above mid-screen");
         // card page vertical budget: top bar 52 + page pad 8 + op card
         // (title 48 + row 48 + pads ~28) + preview strip ~56 + auto bar

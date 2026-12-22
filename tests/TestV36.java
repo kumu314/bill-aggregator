@@ -83,12 +83,12 @@ public class TestV36 {
         ok(main.contains("+ 添加子类"),"add sub button visible");
         ok(main.contains("subDisplayName"),"short label wired");
         ok(main.contains("iconGroupForCategory"),"relevant icon group wired");
-        ok(main.contains("聚合账单 v36"),"about v36");
+        ok(main.contains("聚合账单 v37"),"about v36");
         String manifest=new String(Files.readAllBytes(Paths.get("app/src/main/AndroidManifest.xml")),StandardCharsets.UTF_8);
-        ok(manifest.contains("versionCode=\"36\""),"version 36");
-        ok(manifest.contains("versionName=\"36.0\""),"versionName 36.0");
+        ok(manifest.contains("versionCode=\"37\""),"version 36");
+        ok(manifest.contains("versionName=\"37.0\""),"versionName 36.0");
         String build=new String(Files.readAllBytes(Paths.get("build.sh")),StandardCharsets.UTF_8);
-        ok(build.contains("BillAgg-v36.apk")&&build.contains("--version-code 36"),"build v36");
+        ok(build.contains("BillAgg-v37.apk")&&build.contains("--version-code 37"),"build v36");
         System.out.println("TestV36: "+passed+" passed, "+failed+" failed");
         if(failed>0) System.exit(1);
     }
