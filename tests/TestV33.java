@@ -121,15 +121,15 @@ public class TestV33 {
         ok(main.contains("runOcrOnImages") && main.contains("OcrEngine.recognizeUri"),
                 "screenshot auto OCR wired");
         ok(main.contains("showLicensesPage"), "licenses page wired");
-        ok(main.contains("聚合账单 v35"), "about v33");
+        ok(main.contains("聚合账单 v36"), "about v33");
         ok(!main.contains("未内置 OCR"), "no stale no-OCR copy");
         String engine = read("app/src/main/java/com/kumu/billagg/OcrEngine.java");
         ok(!engine.contains("HttpURLConnection") && !engine.contains("Socket"),
                 "ocr path no network");
         String manifest = read("app/src/main/AndroidManifest.xml");
-        ok(manifest.contains("versionCode=\"35\""), "version 33");
+        ok(manifest.contains("versionCode=\"36\""), "version 33");
         String build = read("build.sh");
-        ok(build.contains("BillAgg-v35.apk") && build.contains("arm64-v8a")
+        ok(build.contains("BillAgg-v36.apk") && build.contains("arm64-v8a")
                 && !build.contains("armeabi"), "build v33 arm64 only");
         ok(Files.exists(Paths.get("OPEN-SOURCE-AUDIT-v33.md")), "audit doc");
         ok(Files.exists(Paths.get("third_party/onnxruntime/NOTICE.md")), "notice");

@@ -44,16 +44,16 @@
 
 ```bash
 export PATH=$PWD/tools/jdk/bin:$PATH   # 若用自带 JDK 目录布局
-./build.sh                              # 产物 BillAgg-v35.apk
+./build.sh                              # 产物 BillAgg-v36.apk
 ```
 
 首次构建会自动生成调试签名 `debug.keystore`（已 gitignore，不要提交自己的签名密钥）。OCR 模型（`app/src/main/assets/ocr/`，约 15.6MB）与 ONNX Runtime arm64 原生库（`third_party/onnxruntime/`，约 17MB）随仓 vendored，克隆即可构建；非 arm64 设备 OCR 不可用时会如实提示。
 
-纯逻辑测试在 `tests/`（TestV2–TestV35，JVM 直接跑，合计 2441 项）。
+纯逻辑测试在 `tests/`（TestV2–TestV36，JVM 直接跑，合计 2485 项）。
 
 ## 文档
 
-- [DEVLOG.md](DEVLOG.md) — v1 到 v35 的完整开发日志与每版验证口径
+- [DEVLOG.md](DEVLOG.md) — v1 到 v36 的完整开发日志与每版验证口径
 - [OPEN-SOURCE-AUDIT-v33.md](OPEN-SOURCE-AUDIT-v33.md) — 离线 OCR 开源路线审计（许可证与体积实测）
 - [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md) — 设计判据：信、达、雅
 - [DESIGN-RESEARCH-v21.md](DESIGN-RESEARCH-v21.md) / [CATEGORIES-RESEARCH-v23.md](CATEGORIES-RESEARCH-v23.md) / [FEATURES-RESEARCH-v24.md](CATEGORIES-RESEARCH-v24.md) / [USABILITY-AUDIT-v26.md](USABILITY-AUDIT-v26.md)

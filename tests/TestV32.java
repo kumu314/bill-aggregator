@@ -193,9 +193,9 @@ public class TestV32 {
         ok(manifest.contains("SEND_MULTIPLE"), "share multiple filter");
         ok(manifest.contains("image/*") && manifest.contains("application/zip"),
                 "share mime types");
-        ok(manifest.contains("versionCode=\"35\""), "version 32");
+        ok(manifest.contains("versionCode=\"36\""), "version 32");
         String build = read("build.sh");
-        ok(build.contains("BillAgg-v35.apk") && build.contains("--version-code 35"),
+        ok(build.contains("BillAgg-v36.apk") && build.contains("--version-code 36"),
                 "build v32");
 
         System.out.println("TestV32 passed " + passed);

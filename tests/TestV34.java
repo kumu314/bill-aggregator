@@ -128,15 +128,15 @@ public class TestV34 {
         ok(main.contains("CalendarLogic.solarTerm"), "solar term wired");
         ok(main.contains("calModeCapsule()"), "mode capsule in card");
         ok(main.contains("calSelectedDay = todayStart"), "default today");
-        ok(main.contains("聚合账单 v35"), "about v34");
+        ok(main.contains("聚合账单 v36"), "about v34");
         String manifest = read("app/src/main/AndroidManifest.xml");
-        ok(manifest.contains("versionCode=\"35\""), "version 34");
-        ok(manifest.contains("versionName=\"35.0\""), "versionName 34.0");
+        ok(manifest.contains("versionCode=\"36\""), "version 34");
+        ok(manifest.contains("versionName=\"36.0\""), "versionName 34.0");
         String build = read("build.sh");
-        ok(build.contains("BillAgg-v35.apk") && build.contains("--version-code 35"),
+        ok(build.contains("BillAgg-v36.apk") && build.contains("--version-code 36"),
                 "build v34");
         ok(read("app/src/main/java/com/kumu/billagg/DbHelper.java")
-                .contains("null, 35)"), "db v34 no schema change");
+                .contains("null, 36)"), "db v34 no schema change");
 
         System.out.println("TestV34 passed " + passed);
     }

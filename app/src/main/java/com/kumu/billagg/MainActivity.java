@@ -1738,7 +1738,8 @@ public class MainActivity extends Activity {
         boolean addIncome = false;
         String addParent = null; // null = add 一级
         String addIcon = "other";
-        String addIconGroup = "餐饮";
+        String addIconGroup = "日常";
+        Button addSaveBtn;
         String addIconQuery = "";
         String addName = "";
         boolean addBatch = false;
@@ -1818,7 +1819,7 @@ public class MainActivity extends Activity {
         return EntryPageLogic.aliasOf(catAliases(income), gr.name);
     }
     private String subLabel(boolean income, EntryPageLogic.Sub sub) {
-        return EntryPageLogic.aliasOf(catAliases(income), sub.stored);
+        return EntryPageLogic.subDisplayName(catAliases(income), sub.stored, sub.name);
     }
 
     private void showTxDialog(DbHelper.Tx existing) {
@@ -1910,6 +1911,9 @@ public class MainActivity extends Activity {
 
     /** Top bar shared by entry subpages: left icon, centred title/tabs, right slot. */
     private FrameLayout epTopBar(View left, View center, View right) {
+        return epTopBar(left, center, right, 48);
+    }
+    private FrameLayout epTopBar(View left, View center, View right, int rightWDp) {
         FrameLayout bar = new FrameLayout(this);
         bar.setBackgroundColor(EP_BG);
         if (left != null) {
@@ -1925,7 +1929,7 @@ public class MainActivity extends Activity {
             bar.addView(center, lp);
         }
         if (right != null) {
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(48), dp(48));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(rightWDp), dp(48));
             lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
             lp.rightMargin = dp(4);
             bar.addView(right, lp);
@@ -1981,7 +1985,7 @@ public class MainActivity extends Activity {
         pbLp.gravity = Gravity.CENTER;
         plusTouch.addView(plusBox, pbLp);
         plusTouch.setClickable(true); plusTouch.setFocusable(true);
-        plusTouch.setContentDescription("分类管理");
+        plusTouch.setContentDescription("分类管理（自定义）");
         plusTouch.setOnClickListener(v -> {
             st.manageIncome = st.income;
             EntryPageLogic.Group g = EntryPageLogic.groupForStored(
@@ -2250,7 +2254,8 @@ public class MainActivity extends Activity {
                 st.category = sub.stored;
                 renderEntryMain(st);
             });
-            row.addView(cell, new LinearLayout.LayoutParams(dp(64), dp(56)));
+            row.addView(cell, new LinearLayout.LayoutParams(
+                    dp(EntryPageLogic.subStripCellDp(subLabel(st.income, sub))), dp(56)));
         }
         hs.addView(row);
         LinearLayout.LayoutParams hsLp = new LinearLayout.LayoutParams(
@@ -3116,6 +3121,22 @@ public class MainActivity extends Activity {
             list.addView(div, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, 1));
         }
+        Button addFirst = epCapsule("+ 添加一级分类", true);
+        addFirst.setContentDescription("添加一级分类");
+        addFirst.setOnClickListener(v -> {
+            st.addIncome = income;
+            st.addParent = null;
+            st.addName = "";
+            st.addBatch = false;
+            st.addIconGroup = EntryPageLogic.iconGroupForCategory(null, income);
+            st.addIcon = EntryPageLogic.defaultIconForCategory(null, income);
+            st.addIconQuery = "";
+            renderAddCategory(st);
+        });
+        LinearLayout.LayoutParams afLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        afLp.setMargins(dp(8), dp(14), dp(8), dp(8));
+        list.addView(addFirst, afLp);
         sv.addView(list);
         col.addView(sv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -3138,7 +3159,8 @@ public class MainActivity extends Activity {
             st.addParent = null;
             st.addName = "";
             st.addBatch = false;
-            st.addIcon = "other";
+            st.addIconGroup = EntryPageLogic.iconGroupForCategory(null, income);
+            st.addIcon = EntryPageLogic.defaultIconForCategory(null, income);
             st.addIconQuery = "";
             renderAddCategory(st);
         });
@@ -3184,7 +3206,8 @@ public class MainActivity extends Activity {
             st.addParent = gr.name;
             st.addName = "";
             st.addBatch = false;
-            st.addIcon = gr.icon;
+            st.addIconGroup = EntryPageLogic.iconGroupForCategory(gr.name, income);
+            st.addIcon = EntryPageLogic.defaultIconForCategory(gr.name, income);
             st.addIconQuery = "";
             renderAddCategory(st);
         });
@@ -3253,7 +3276,8 @@ public class MainActivity extends Activity {
                 st.addParent = gr.name;
                 st.addName = "";
                 st.addBatch = false;
-                st.addIcon = gr.icon;
+                st.addIconGroup = EntryPageLogic.iconGroupForCategory(gr.name, income);
+                st.addIcon = EntryPageLogic.defaultIconForCategory(gr.name, income);
                 st.addIconQuery = "";
                 renderAddCategory(st);
             } else if ("上移".equals(pick) || "下移".equals(pick)) {
@@ -3341,13 +3365,15 @@ public class MainActivity extends Activity {
         back.setOnClickListener(v -> renderCategoryManage(st));
         TextView title = epText(st.addParent == null ? "添加一级分类" : "添加二级分类",
                 16, Color.WHITE, true);
-        Button save = baseButton("保存");
-        save.setTextColor(EP_BLUE);
+        final Button save = baseButton("保存");
         save.setTextSize(15);
         save.setTypeface(Typeface.DEFAULT_BOLD);
+        save.setPadding(0, 0, 0, 0);
+        save.setMinWidth(0); save.setMinHeight(dp(48));
         save.setBackground(rippleBg(Color.TRANSPARENT, 0, 10));
+        save.setContentDescription("保存分类");
         save.setOnClickListener(v -> saveNewCategory(st));
-        col.addView(epTopBar(back, title, save),
+        col.addView(epTopBar(back, title, save, EntryPageLogic.ADD_TOP_SAVE_W_DP),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
         if (st.addParent != null) {
             TextView parent = epText("上级分类：" + st.addParent, 13, EP_GRAY, false);
@@ -3381,7 +3407,10 @@ public class MainActivity extends Activity {
         etName.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            public void afterTextChanged(Editable s) { st.addName = s.toString(); }
+            public void afterTextChanged(Editable s) {
+                st.addName = s.toString();
+                updateAddSaveButtons(st, save, st.addSaveBtn);
+            }
         });
         nameRow.addView(etName, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -3530,8 +3559,41 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 1));
         col.addView(body, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        // v36: bottom fixed save bar — always visible, keyboard or not.
+        LinearLayout saveBar = new LinearLayout(this);
+        saveBar.setOrientation(LinearLayout.VERTICAL);
+        saveBar.setBackgroundColor(EP_BG);
+        saveBar.setPadding(dp(18), dp(10), dp(18), dp(14));
+        final Button saveBtn = baseButton("保存");
+        saveBtn.setTextSize(16);
+        saveBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        saveBtn.setPadding(0, 0, 0, 0);
+        saveBtn.setContentDescription("保存分类");
+        saveBtn.setOnClickListener(v -> saveNewCategory(st));
+        st.addSaveBtn = saveBtn;
+        saveBar.addView(saveBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(EntryPageLogic.ADD_SAVE_BTN_DP)));
+        col.addView(saveBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(EntryPageLogic.ADD_SAVE_BAR_DP)));
+        updateAddSaveButtons(st, save, saveBtn);
         st.root.addView(col, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Empty name: both saves disabled with the reason on the button. */
+    private void updateAddSaveButtons(EntryState st, Button top, Button bottom) {
+        boolean on = EntryPageLogic.addSaveEnabled(st.addName, st.addBatch);
+        if (top != null) {
+            top.setEnabled(on);
+            top.setTextColor(on ? EP_BLUE : EP_GRAY);
+            top.setAlpha(on ? 1f : 0.45f);
+        }
+        if (bottom != null) {
+            bottom.setEnabled(on);
+            bottom.setText(on ? "保存" : "先填名称，再保存");
+            bottom.setTextColor(on ? Color.WHITE : EP_GRAY);
+            bottom.setBackground(rippleBg(on ? EP_BLUE : EP_CARD, 0, 12));
+        }
     }
 
     private void saveNewCategory(final EntryState st) {
@@ -3561,7 +3623,12 @@ public class MainActivity extends Activity {
         }
         if (names.isEmpty()) { toast("请填分类名称"); return; }
         int added = 0, dup = 0;
+        java.util.Set<String> existing = new java.util.HashSet<>();
+        for (EntryPageLogic.Group gr : entryGroups(income))
+            if (gr.name.equals(st.addParent))
+                for (EntryPageLogic.Sub sub : gr.subs) existing.add(sub.name);
         for (String name : names) {
+            if (existing.contains(EntryPageLogic.cleanName(name))) { dup++; continue; }
             String updated = EntryPageLogic.addCustom(text, st.addParent, name, st.addIcon);
             if (updated == null) dup++;
             else { text = updated; added++; }
@@ -10295,7 +10362,7 @@ return c;
             toast("小部件数据已刷新；长按桌面空白处添加小部件");
         }));
         box.addView(sectionTitle("记账页"));
-        box.addView(menuRow("分类管理", "一级/二级分类排序、改名、添加子类", () -> {
+        box.addView(menuRow("分类管理（自定义）", "添加一级/二级分类、排序、改名", () -> {
             showTxDialog(null);
             if (lastEntryState != null) renderCategoryManage(lastEntryState);
         }));
@@ -10394,7 +10461,7 @@ return c;
         logoLp.bottomMargin = dp(8);
         logo.setLayoutParams(logoLp);
         box.addView(logo);
-        box.addView(text("聚合账单 v35\n微信 · 支付宝 · 饭卡自动记账 + 完整记账功能\n标志「三弧抱账」：绿（微信）蓝（支付宝）橙（饭卡）三弧环抱一本账，Kumu 选定，先信达、后雅。\n数据只存本机，不上传。全部功能免费，无 VIP 付费墙。",
+        box.addView(text("聚合账单 v36\n微信 · 支付宝 · 饭卡自动记账 + 完整记账功能\n标志「三弧抱账」：绿（微信）蓝（支付宝）橙（饭卡）三弧环抱一本账，Kumu 选定，先信达、后雅。\n数据只存本机，不上传。全部功能免费，无 VIP 付费墙。",
                 14, C_MUTED, false));
         box.addView(menuRow("第三方许可", "离线 OCR 组件与许可证（MIT / Apache-2.0）",
                 this::showLicensesPage));

@@ -71,10 +71,10 @@ public class TestV28 {
         String manifest = read("app/src/main/AndroidManifest.xml");
         ok(manifest.contains("android:icon=\"@mipmap/ic_launcher\""), "manifest icon");
         ok(manifest.contains("android:roundIcon=\"@mipmap/ic_launcher_round\""), "manifest roundIcon");
-        ok(manifest.contains("versionCode=\"35\""), "versionCode 30");
-        ok(read("build.sh").contains("BillAgg-v35.apk"), "build outputs v29");
+        ok(manifest.contains("versionCode=\"36\""), "versionCode 30");
+        ok(read("build.sh").contains("BillAgg-v36.apk"), "build outputs v29");
         ok(read("app/src/main/java/com/kumu/billagg/DbHelper.java")
-                .contains("null, 35)"), "db v29 no schema change");
+                .contains("null, 36)"), "db v29 no schema change");
 
         // in-app wiring: drawer + about logo, notification small icon
         String main = read("app/src/main/java/com/kumu/billagg/MainActivity.java");
@@ -82,7 +82,7 @@ public class TestV28 {
         ok(main.contains("聚合账单标志"), "logo content description");
         ok(main.contains("R.drawable.ic_stat_bill"), "notification small icon");
         ok(!main.contains("android.R.drawable.ic_dialog_info"), "no stock notif icon");
-        ok(main.contains("聚合账单 v35"), "about version v29");
+        ok(main.contains("聚合账单 v36"), "about version v29");
 
         System.out.println("TestV28 passed " + passed);
     }

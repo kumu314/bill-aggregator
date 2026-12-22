@@ -564,6 +564,56 @@ public final class EntryPageLogic {
         return t.endsWith("退款") ? t : t + "退款";
     }
 
+
+    // ---- v36 custom-category fixes ----
+    /** Short 二级 label: user alias if set, else the short sub name —
+     *  never the stored full path （人情社交-红包礼金 truncated in strip). */
+    public static String subDisplayName(Map<String,String> aliases, String stored, String shortName) {
+        if (aliases != null) { String v = aliases.get(stored);
+            if (v != null && !v.trim().isEmpty()) return v.trim(); }
+        if (shortName != null && !shortName.trim().isEmpty()) return shortName.trim();
+        String st = stored == null ? "" : stored.trim();
+        int i = st.lastIndexOf('-');
+        return i >= 0 && i + 1 < st.length() ? st.substring(i + 1) : st;
+    }
+    /** Save enabled only with a non-empty (batch: at least one) name. */
+    public static boolean addSaveEnabled(String name, boolean batch) {
+        if (batch) return !parseBatchNames(name == null ? "" : name).isEmpty();
+        return !cleanName(name == null ? "" : name).isEmpty();
+    }
+    public static final int ADD_SAVE_BAR_DP = 76;   // bottom fixed save bar
+    public static final int ADD_SAVE_BTN_DP = 52;   // its button height
+    public static final int ADD_TOP_SAVE_W_DP = 64; // top-right save slot
+    /** Icon-library group relevant to a parent category (v36). */
+    public static String iconGroupForCategory(String parent, boolean income) {
+        if (parent == null) return income ? "收入" : "日常";
+        String n = parent;
+        if (n.contains("人情") || n.contains("社交") || n.contains("礼")) return "人情";
+        if (n.contains("三餐") || n.contains("零食") || n.contains("食品") || n.contains("饮水")) return "餐饮";
+        if (n.contains("交通") || n.contains("旅行")) return "交通";
+        if (n.contains("学习") || n.contains("复印") || n.contains("教育")) return "校园";
+        if (n.contains("衣服") || n.contains("美妆")) return "购物";
+        if (n.contains("数码") || n.contains("话费")) return "数码";
+        if (n.contains("娱乐") || n.contains("运动")) return "娱乐";
+        if (n.contains("医疗")) return "医疗";
+        if (n.contains("宠物")) return "宠物";
+        if (n.contains("家庭") || n.contains("孩子") || n.contains("居住")) return "家庭";
+        if (n.contains("工作")) return "公司";
+        if (n.contains("金融")) return "理财";
+        if (income) return "收入";
+        return "日常";
+    }
+    /** Default icon for a new sub: first relevant icon, never 餐饮碗 by accident. */
+    public static String defaultIconForCategory(String parent, boolean income) {
+        List<String> icons = iconsForGroup(iconGroupForCategory(parent, income));
+        return icons.isEmpty() ? "other" : icons.get(0);
+    }
+    /** Sub-strip cell width so short names are not truncated (dp). */
+    public static int subStripCellDp(String label) {
+        int len = label == null ? 0 : label.length();
+        return Math.max(64, Math.min(120, 24 + len * 14));
+    }
+
     // ---- add-category icon library ----
     public static final String[] ICON_GROUPS = {
             "收入", "理财", "餐饮", "日常", "购物", "护肤", "数码", "AI", "品牌",

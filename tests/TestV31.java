@@ -58,15 +58,15 @@ public class TestV31 {
         ok(stat.contains("三弧抱账") && stat.contains("viewportWidth=\"24\""),
                 "stat H 24 viewport");
         String manifest = read("app/src/main/AndroidManifest.xml");
-        ok(manifest.contains("versionCode=\"35\""), "versionCode 31");
-        ok(manifest.contains("versionName=\"35.0\""), "versionName 31.0");
-        ok(read("build.sh").contains("BillAgg-v35.apk"), "build outputs v31");
+        ok(manifest.contains("versionCode=\"36\""), "versionCode 31");
+        ok(manifest.contains("versionName=\"36.0\""), "versionName 31.0");
+        ok(read("build.sh").contains("BillAgg-v36.apk"), "build outputs v31");
         ok(read("app/src/main/java/com/kumu/billagg/DbHelper.java")
-                .contains("null, 35)"), "db v31 no schema change");
+                .contains("null, 36)"), "db v31 no schema change");
         String main = read("app/src/main/java/com/kumu/billagg/MainActivity.java");
         ok(main.contains("三弧抱账"), "about/drawer logo story H");
         ok(main.contains("Kumu 选定"), "Kumu choice in about");
-        ok(main.contains("聚合账单 v35"), "about version v31");
+        ok(main.contains("聚合账单 v36"), "about version v31");
         ok(main.contains("R.mipmap.ic_launcher"), "in-app logo");
         System.out.println("TestV31 passed " + passed);
     }
