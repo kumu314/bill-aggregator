@@ -272,6 +272,9 @@ public class MainActivity extends Activity {
     private TextView statusBattery;
     private TextView statusLogLine;
     private TextView statusListenerLine;
+    private TextView statusKeepAliveLine;
+    private TextView statusWatchdogLine;
+    private TextView statusSilenceLine;
     private Button statusNotifBtn;
     private Button statusBatteryBtn;
     private TextView a11yStatus;
@@ -423,6 +426,12 @@ public class MainActivity extends Activity {
                     .postDelayed(() -> showTxDialog(null), 350);
         }
         handleShareIntent(getIntent());
+        // v38 keep-alive: foreground service + 15-min watchdog.
+        WatchdogJobService.schedule(this);
+        KeepAliveService.ensureStarted(this);
+        int openTab = getIntent() != null
+                ? getIntent().getIntExtra("open_tab", -1) : -1;
+        if (openTab >= 0 && openTab < 4) showTab(openTab);
     }
 
     @Override
@@ -451,6 +460,8 @@ public class MainActivity extends Activity {
         super.onResume();
         try { generateDueRecurring(); updateWidgetPrefs(); maybeNotifyReminders(); } catch (Exception ignored) { }
         requestListenerRebind();
+        WatchdogJobService.schedule(this);
+        KeepAliveService.ensureStarted(this);
         refreshOverview();
         refreshDetail();
         refreshLog();
@@ -466,6 +477,8 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleShareIntent(intent);
+        int openTab = intent != null ? intent.getIntExtra("open_tab", -1) : -1;
+        if (openTab >= 0 && openTab < 4) showTab(openTab);
     }
 
     @Override
@@ -3899,7 +3912,7 @@ public class MainActivity extends Activity {
         btnLp2.topMargin = dp(8);
         statusBatteryBtn.setLayoutParams(btnLp2);
         statusCard.addView(statusBatteryBtn);
-        TextView autostart = text(StatusLogic.AUTOSTART_GUIDANCE,
+        TextView autostart = text(KeepAliveLogic.COLOROS_GUIDANCE,
                 13, C_MUTED, false);
         autostart.setPadding(0, dp(10), 0, 0);
         autostart.setLineSpacing(0, 1.35f);
@@ -3912,6 +3925,18 @@ public class MainActivity extends Activity {
         statusListenerLine.setPadding(0, dp(8), 0, 0);
         statusListenerLine.setLineSpacing(0, 1.35f);
         statusCard.addView(statusListenerLine);
+        statusKeepAliveLine = text("", 13, C_MUTED, false);
+        statusKeepAliveLine.setPadding(0, dp(8), 0, 0);
+        statusKeepAliveLine.setLineSpacing(0, 1.35f);
+        statusCard.addView(statusKeepAliveLine);
+        statusWatchdogLine = text("", 13, C_MUTED, false);
+        statusWatchdogLine.setPadding(0, dp(8), 0, 0);
+        statusWatchdogLine.setLineSpacing(0, 1.35f);
+        statusCard.addView(statusWatchdogLine);
+        statusSilenceLine = text("", 13, C_MUTED, false);
+        statusSilenceLine.setPadding(0, dp(8), 0, 0);
+        statusSilenceLine.setLineSpacing(0, 1.35f);
+        statusCard.addView(statusSilenceLine);
 
         // ① notification auto-recording
         LinearLayout notifCard = card();
@@ -4905,6 +4930,25 @@ public class MainActivity extends Activity {
                     connected, disconnected, fmtStatusTs(connected), fmtStatusTs(disconnected)));
             statusListenerLine.setTextColor(
                     disconnected > connected ? C_WARN : C_MUTED);
+        }
+        if (statusKeepAliveLine != null) {
+            boolean kaOn = KeepAliveStore.enabled(this);
+            boolean kaRunning = KeepAliveService.isRunning();
+            statusKeepAliveLine.setText(KeepAliveLogic.keepAliveLineText(
+                    kaOn, kaRunning, fmtStatusTs(KeepAliveStore.fgsSinceTs(this))));
+            statusKeepAliveLine.setTextColor(kaOn && kaRunning ? C_INCOME : C_WARN);
+        }
+        if (statusWatchdogLine != null) {
+            long wd = KeepAliveStore.watchdogLastTs(this);
+            statusWatchdogLine.setText(KeepAliveLogic.watchdogLineText(
+                    wd, fmtStatusTs(wd), KeepAliveStore.failCount(this)));
+            statusWatchdogLine.setTextColor(
+                    KeepAliveStore.failCount(this) > 0 ? C_WARN : C_MUTED);
+        }
+        if (statusSilenceLine != null) {
+            statusSilenceLine.setText(KeepAliveLogic.silenceLineText(latest, now));
+            statusSilenceLine.setTextColor(
+                    KeepAliveLogic.shouldRemindImport(latest, now) ? C_WARN : C_MUTED);
         }
     }
 
@@ -9305,6 +9349,12 @@ pendingList.size() + " 笔待填收款方/付款方", "补上商户名，分类�
 () -> showTxDialog(first), null));
 }
 items.addAll(reminderItems());
+long latestNotif = PayNotificationListener.latestLogTs(this);
+if (KeepAliveLogic.shouldRemindImport(latestNotif, System.currentTimeMillis())) {
+items.add(new TodoItem(IconView.FLAG, C_WARN,
+"已 " + KeepAliveLogic.daysSince(latestNotif, System.currentTimeMillis()) + " 天没收到付款通知",
+"可能有漏记，导入账单文件补齐", () -> showTab(2), null));
+}
 List<DbHelper.Tx> anomalies = anomalyTxs();
 if (!anomalies.isEmpty()) {
 final DbHelper.Tx first = anomalies.get(0);
@@ -10305,6 +10355,62 @@ c.addView(text("健康分：储蓄 40 + 预算 30 + 负债 15 + 连续记录 15�
 return c;
 }
 
+    /** v38 keep-alive switch; off = status card warns honestly. */
+    private View keepAliveToggleRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(6), dp(16), dp(6));
+        row.setMinimumHeight(dp(DesignTokens.DRAWER_ROW_DP));
+        row.setBackground(rippleBg(C_CARD, 0, DesignTokens.CARD_RADIUS_DP));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(text("保活常驻（防监听被杀）", 15, C_INK, false));
+        final TextView sub = text("", 12, C_MUTED, false);
+        texts.addView(sub);
+        row.addView(texts, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        final boolean[] on = {KeepAliveStore.enabled(this)};
+        final Button b = baseButton("");
+        b.setMinHeight(dp(48));
+        b.setMinWidth(dp(56));
+        b.setPadding(0, 0, 0, 0);
+        final Runnable style = () -> {
+            b.setText(on[0] ? "\u25cf  " : "  \u25cf");
+            b.setTextSize(15);
+            b.setTextColor(Color.WHITE);
+            b.setGravity(on[0] ? Gravity.END | Gravity.CENTER_VERTICAL
+                    : Gravity.START | Gravity.CENTER_VERTICAL);
+            b.setBackground(rippleBg(on[0] ? C_PRIMARY_TEXT : C_TRACK, 0, 16));
+            b.setContentDescription("保活常驻" + (on[0] ? "开" : "关"));
+            sub.setText(on[0]
+                    ? "通知栏常驻「监听中」，监听被杀会自检重绑并提醒"
+                    : "已关：监听可能被系统无声杀掉、漏记多天才发现");
+            sub.setTextColor(on[0] ? C_MUTED : C_WARN);
+        };
+        style.run();
+        b.setOnClickListener(v -> {
+            on[0] = !on[0];
+            KeepAliveStore.setEnabled(this, on[0]);
+            if (on[0]) {
+                WatchdogJobService.schedule(this);
+                KeepAliveService.ensureStarted(this);
+                toast("保活已开，看通知栏常驻条");
+            } else {
+                KeepAliveService.stop(this);
+                toast("保活已关，监听被杀不会再提醒");
+            }
+            style.run();
+        });
+        row.addView(b, new LinearLayout.LayoutParams(dp(56), dp(48)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
     private void showSettingsPage() {
         LinearLayout box = new LinearLayout(this);
         box.addView(sectionTitle("主题（全部解锁）"));
@@ -10372,6 +10478,7 @@ return c;
         }));
         box.addView(sectionTitle("自动记账"));
         box.addView(menuRow("自动记账状态", "通知监听 / 无障碍识别 / 电池白名单", () -> { closeOverlay(); showTab(2); }));
+        box.addView(keepAliveToggleRow());
         box.addView(menuRow("截图记账", "选一张支付截图附到新账单，手动确认金额", () ->
                 pickImage(path -> {
                     pendingImagePath = path;
@@ -10461,7 +10568,7 @@ return c;
         logoLp.bottomMargin = dp(8);
         logo.setLayoutParams(logoLp);
         box.addView(logo);
-        box.addView(text("聚合账单 v36\n微信 · 支付宝 · 饭卡自动记账 + 完整记账功能\n标志「三弧抱账」：绿（微信）蓝（支付宝）橙（饭卡）三弧环抱一本账，Kumu 选定，先信达、后雅。\n数据只存本机，不上传。全部功能免费，无 VIP 付费墙。",
+        box.addView(text("聚合账单 v38\n微信 · 支付宝 · 饭卡自动记账 + 完整记账功能\n标志「三弧抱账」：绿（微信）蓝（支付宝）橙（饭卡）三弧环抱一本账，Kumu 选定，先信达、后雅。\n数据只存本机，不上传。全部功能免费，无 VIP 付费墙。",
                 14, C_MUTED, false));
         box.addView(menuRow("第三方许可", "离线 OCR 组件与许可证（MIT / Apache-2.0）",
                 this::showLicensesPage));

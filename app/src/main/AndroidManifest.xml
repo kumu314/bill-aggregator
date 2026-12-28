@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.kumu.billagg"
-    android:versionCode="36"
-    android:versionName="36.0">
+    android:versionCode="38"
+    android:versionName="38.0">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -15,6 +15,11 @@
          settings list page only offers an "允许后台使用" switch, which
          does not set the whitelist PowerManager reports. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- v38 keep-alive: foreground service (specialUse, no dataSync
+         timeout) + boot/update relaunch + persisted watchdog job. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:label="@string/app_name"
@@ -79,6 +84,36 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
         </service>
+
+        <!-- v38: foreground keep-alive so ColorOS freezer does not
+             silently kill the notification listener for days. -->
+        <service
+            android:name=".KeepAliveService"
+            android:label="聚合账单保活"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keep the user-granted payment notification listener alive for automatic bookkeeping; shows a persistent low-importance status notification." />
+        </service>
+
+        <!-- v38: 15-minute watchdog self-check (rebind / alert). -->
+        <service
+            android:name=".WatchdogJobService"
+            android:label="聚合账单自检"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- v38: relaunch keep-alive after reboot / app update. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:label="聚合账单保活启动"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- v15: home-screen widget (month income/expense/balance +
              quick-add shortcut). Reads only the "billagg_widget"

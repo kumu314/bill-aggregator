@@ -49,7 +49,7 @@ public class DbHelper extends SQLiteOpenHelper {
     }
 
     public DbHelper(Context ctx) {
-        super(ctx, "billagg.db", null, 36); // v36 custom-category fix, no schema change
+        super(ctx, "billagg.db", null, 38); // v38 keep-alive, no schema change
     }
 
     @Override

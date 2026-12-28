@@ -27,15 +27,23 @@ public class PayNotificationListener extends NotificationListenerService {
     public static final String KEY_CONNECTED_TS = "listener_connected_ts";
     public static final String KEY_DISCONNECTED_TS = "listener_disconnected_ts";
     private static final int MAX_LOG = 50;
+    // v38: live bind state in this process. A fresh process after an
+    // OEM kill has no bound instance, so the watchdog sees false even
+    // though an old connected timestamp exists on disk.
+    private static volatile boolean connected = false;
+    public static boolean isConnected() { return connected; }
 
     @Override
     public void onListenerConnected() {
         super.onListenerConnected();
+        connected = true;
+        KeepAliveStore.setFailCount(this, 0);
         saveListenerTs(KEY_CONNECTED_TS);
     }
 
     @Override
     public void onListenerDisconnected() {
+        connected = false;
         saveListenerTs(KEY_DISCONNECTED_TS);
         super.onListenerDisconnected();
     }
