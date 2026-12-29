@@ -4,7 +4,7 @@
 
 把**微信、支付宝、学校饭卡**三路账单汇进一个 Android App。绿、蓝、橙三弧环抱一本账——图标说的就是它做的事。
 
-数据只存手机本地 SQLite，不注册账号、不上传服务器、无广告、无付费墙。纯 Java + Android 框架 API 手写，无 AndroidX、无 Gradle，手动构建（aapt2 / javac / d8 / zipalign / apksigner）。
+数据只存手机本地 SQLite，不注册账号、不上传服务器、无广告、无付费墙。由作者提出产品思路与验收标准，并借助 AI 持续反馈迭代实现；代码采用纯 Java + Android 框架 API，不依赖 AndroidX、无 Gradle，手动构建（aapt2 / javac / d8 / zipalign / apksigner）。
 
 - 包名 `com.kumu.billagg`，minSdk 26 / targetSdk 34，当前 v37
 - 个人自用项目，调试签名侧载安装
