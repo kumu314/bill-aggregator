@@ -40,10 +40,11 @@
 
 ## 构建
 
-需要 JDK 17 与 Android SDK build-tools 34.0.0 / platform android-34，放到 `tools/sdk/`（或改 `build.sh` 里的 `SDK` 路径）：
+需要 JDK 17 与 Android SDK build-tools 34.0.0 / platform android-34，设置 `ANDROID_HOME` 指向你的 SDK，或放到 `tools/sdk/`；并安装命令行 zip、Python 3：
 
 ```bash
 export PATH=$PWD/tools/jdk/bin:$PATH   # 若用自带 JDK 目录布局
+./build.sh --check                      # 不生成 APK/签名，不清空上次构建
 ./build.sh                              # 产物 BillAgg-v37.apk
 ```
 
@@ -71,3 +72,5 @@ GPL 项目只学路线不抄代码；不逆向闭源付费墙与规则库，不 
 ## 许可证
 
 本仓库暂未添加开源许可证，默认保留全部权利（All rights reserved）。第三方组件按各自许可证使用，见上。
+
+构建前置检查的隔离测试：`python3 tests/test_build_preflight.py`。这仅验证路径发现与缺工具时不覆盖已有构建，不代替真机权限、导入或 OCR 测试。
